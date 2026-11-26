@@ -34,8 +34,6 @@ const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").match
  * in one layout step, then a translate eases it from where it was, in step with the
  * sidebar's clip-path transition).
  */
-let movingTimer: number | undefined;
-
 function toggleSidebar() {
   const root = document.documentElement;
   const next = readCollapsed() ? "expanded" : COLLAPSED;
@@ -43,13 +41,8 @@ function toggleSidebar() {
   const before = content?.getBoundingClientRect().left ?? 0;
   const duration = cssDurationMs("--dur-slow", 420);
 
-  // While the panel moves, controls that change shape between the open panel and the rail
-  // (the theme switch lies down / stands up) re-shape out of sight instead of animating
-  // (globals.css → "Theme switcher", `.sidebar-moving`).
-  root.classList.add("sidebar-moving");
-  window.clearTimeout(movingTimer);
-  movingTimer = window.setTimeout(() => root.classList.remove("sidebar-moving"), duration + 100);
-
+  // Everything else in the panel (the rows' capsules, the theme switch standing up, the foot
+  // line) moves by CSS transitions on the same duration and curve (globals.css).
   root.setAttribute("data-sidebar", next);
   document.cookie = `${SIDEBAR_COOKIE}=${next}; path=/; max-age=31536000; samesite=lax`;
   window.dispatchEvent(new Event(CHANGE_EVENT));

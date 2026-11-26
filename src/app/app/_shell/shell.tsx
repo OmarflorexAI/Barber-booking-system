@@ -90,17 +90,25 @@ export async function StaffShell({ children }: { children: React.ReactNode }) {
           <p className="rail-fade truncate pl-12 text-sm font-medium text-muted">{staff.membership.shopName}</p>
         </div>
         <SidebarNav items={items} label={t.shell.navLabel} initialCollapsed={collapsed} />
+        {/* The foot keeps one layout in both states. In the rail the theme switch swings up over
+            the faded name (always 20px tall, so the swing has its room) and the line and the
+            Platform admin row lift out of its way (.rail-lift): transforms only, nothing reflows. */}
         <div className="mt-auto flex flex-col gap-4">
-          {staff.isPlatformAdmin && ADMIN_PANEL_READY && <SidebarAdminLink label={t.shell.platformAdmin} initialCollapsed={collapsed} />}
-          <div className="flex flex-col gap-3 border-t border-(--c-rim) pt-4">
-            {(person ?? staff.email) && (
-              <p className="rail-fade truncate px-3 text-sm font-medium text-ink" title={staff.email ?? undefined}>
+          {staff.isPlatformAdmin && ADMIN_PANEL_READY && (
+            <div className="rail-lift">
+              <SidebarAdminLink label={t.shell.platformAdmin} initialCollapsed={collapsed} />
+            </div>
+          )}
+          <div className="flex flex-col">
+            <div aria-hidden="true" className="rail-lift h-px bg-(--c-rim)" />
+            <div className="flex flex-col gap-3 pt-4">
+              <p className="rail-fade h-5 truncate px-3 text-sm font-medium text-ink" title={staff.email ?? undefined}>
                 {person ?? staff.email}
               </p>
-            )}
-            {/* In the rail the switch stands up (System / Light / Dark stacked); see .theme-switch-rail. */}
-            <div className="pl-0.5">
-              <ThemeSwitcher rail labels={t.themeSwitch} />
+              {/* In the rail the switch stands up (System / Light / Dark stacked); see .theme-switch-rail. */}
+              <div className="pl-0.5">
+                <ThemeSwitcher rail labels={t.themeSwitch} />
+              </div>
             </div>
           </div>
         </div>

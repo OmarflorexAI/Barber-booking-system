@@ -122,14 +122,12 @@ body {
  * per option. --ts-i (0/1/2) comes from <html data-theme>, so the thumb and the lit icon are
  * right on first paint. The thumb is a 44px cell scaled to a 36px disc and slid with
  * translate; the chosen icon wakes up (the sun turns, the moon tips). In the collapsed
- * sidebar rail (.theme-switch-rail) the pill stands up and the thumb slides down instead.
+ * sidebar rail (.theme-switch-rail) the pill stands up: see "Standing up" below.
  */
 .theme-switch {
   --ts-i: 0;
-  --ts-axis: row;
   position: relative;
   display: inline-flex;
-  flex-direction: var(--ts-axis);
   flex-shrink: 0;
   border-radius: 9999px;
   box-shadow: inset 0 0 0 1px var(--line);
@@ -183,12 +181,38 @@ body {
 :root[data-theme="dark"] .theme-switch-moon {
   rotate: -18deg;
 }
+/*
+ * Standing up (the collapsed rail, ≥ 1024px). The pill never changes its layout box (a 132×44
+ * row in both states, so nothing around it reflows): it stands up as one rigid piece, a 90°
+ * turn about the System option's center while that center lifts 88px, so the pill stays in the
+ * rail's first 72px the whole way and never crosses the panel's edges or the lifted foot line.
+ * The options turn back by -90°, so the icons stay upright the whole way, and the thumb rides
+ * along on its option (it never changes axis). It stands up over the faded name; the sidebar's
+ * foot line lifts out of its way (.rail-lift, globals.css → "Staff app sidebar"). One curve and
+ * duration with the panel's clip, so the collapse reads as one motion.
+ */
 @media (min-width: 1024px) {
-  :root[data-sidebar="collapsed"] .theme-switch-rail {
-    --ts-axis: column;
+  .theme-switch-rail {
+    transform-origin: 1.375rem 1.375rem;
   }
-  :root[data-sidebar="collapsed"] .theme-switch-rail .theme-switch-thumb {
-    translate: 0 calc(var(--ts-i) * 100%);
+  :root[data-sidebar="collapsed"] .theme-switch-rail {
+    translate: 0 -5.5rem;
+    rotate: 90deg;
+  }
+  :root[data-sidebar="collapsed"] .theme-switch-rail .theme-switch-opt {
+    rotate: -90deg;
+  }
+}
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  .theme-switch-rail {
+    transition:
+      translate var(--dur-slow) var(--ease-spring),
+      rotate var(--dur-slow) var(--ease-spring);
+  }
+  .theme-switch-rail .theme-switch-opt {
+    transition:
+      color var(--dur-fast) var(--ease-out),
+      rotate var(--dur-slow) var(--ease-spring);
   }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -202,23 +226,6 @@ body {
   }
   .theme-switch-opt:active svg {
     scale: 0.85;
-  }
-}
-/*
- * Hiding or showing the sidebar (sidebar.tsx puts .sidebar-moving on <html> for the move):
- * the thumb never slides between the row and the column (it used to cut diagonally across).
- * Opening: the switch lies down at once, under the panel's clip. Collapsing: it stays lying
- * down until the panel has closed over it, then stands up in one step (as the rail rows do).
- */
-:root.sidebar-moving .theme-switch-thumb {
-  transition: none;
-}
-@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
-  :root.sidebar-moving[data-sidebar="collapsed"] .theme-switch-rail {
-    transition: flex-direction 0s var(--dur-slow) allow-discrete;
-  }
-  :root.sidebar-moving[data-sidebar="collapsed"] .theme-switch-rail .theme-switch-thumb {
-    transition: translate 0s var(--dur-slow);
   }
 }
 
@@ -2192,19 +2199,39 @@ body:has(.landing) {
     margin-left: var(--rail);
     border-left: 1px solid var(--line);
   }
-  /* Rows in the rail: full width when open; the icon's 48px pill when collapsed. The width
-     jumps at the end of collapsing (hidden under the clip) and at once when opening. */
+  /* Rows in the rail: full width when open; the icon's 48px pill when collapsed. The link's
+     box jumps (at the end of collapsing, at once when opening), but it draws nothing itself:
+     its capsule (hover, active) is the ::before, which closes to the 48px pill with a clip in
+     step with the panel's clip, rounded the whole way (it never shows a flat cut edge). The
+     clip reaches 8px past the box so the capsule's rim and shadow are not cut. */
   .rail-item {
+    position: relative;
+    isolation: isolate;
     width: 100%;
     transition:
       width 0s,
       color var(--dur-fast),
-      background-color var(--dur-fast),
       scale var(--dur-fast) var(--ease-spring);
+  }
+  .rail-item::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    clip-path: inset(-8px -8px -8px -8px round 20px);
   }
   :root[data-sidebar="collapsed"] .rail-item {
     width: 3rem;
-    transition-delay: var(--dur-slow), 0s, 0s, 0s;
+    transition-delay: var(--dur-slow), 0s, 0s;
+  }
+  :root[data-sidebar="collapsed"] .rail-item::before {
+    clip-path: inset(-8px calc(100% - 3rem - 8px) -8px -8px round 20px);
+  }
+  /* The sidebar's foot (the line, the Platform admin row) lifts 56px in the rail, out of the
+     way of the theme switch standing up (88px taller, over the faded name and its 12px gap). */
+  :root[data-sidebar="collapsed"] .rail-lift {
+    translate: 0 -3.5rem;
   }
   /* Labels, the Shop name and the person stay in the page for screen readers; they only fade. */
   :root[data-sidebar="collapsed"] .rail-fade {
@@ -2219,6 +2246,15 @@ body:has(.landing) {
 @media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
   .shell-aside {
     transition: clip-path var(--dur-slow) var(--ease-spring);
+  }
+  .rail-item::before {
+    transition:
+      clip-path var(--dur-slow) var(--ease-spring),
+      background-color var(--dur-fast),
+      box-shadow var(--dur-fast);
+  }
+  .rail-lift {
+    transition: translate var(--dur-slow) var(--ease-spring);
   }
   .rail-fade {
     transition: opacity var(--dur-fast) var(--ease-out);
@@ -3810,14 +3846,17 @@ body:has(.landing) {
     border-left-color: transparent;
   }
 }
-/* Rail rows: a faint ink tint on hover, the active row a raised capsule with its rim. */
-.staff-page .rail-item:hover {
+/* Rail rows: a faint ink tint on hover, the active row a raised capsule with its rim (drawn
+   by the row's ::before, which follows the rail's clip; see "Staff app sidebar"). */
+.staff-page .rail-item:hover::before {
   background-color: color-mix(in oklch, var(--ink) 6%, transparent);
 }
 .staff-page .rail-item.rail-on {
+  --icon-cut: var(--c-chip-in);
+}
+.staff-page .rail-item.rail-on::before {
   background-color: var(--c-chip-in);
   box-shadow: var(--c-chip-in-shadow);
-  --icon-cut: var(--c-chip-in);
 }
 
 /* Cards: the .c-card finish on every staff card. */

@@ -117,33 +117,65 @@ test.describe("desktop", () => {
     const aside = page.locator("#app-sidebar");
     await expect(aside.getByRole("button", { name: /Español|English/ })).toHaveCount(0);
 
-    // The theme switch never cuts diagonally while the panel moves: in every frame the thumb
-    // sits on one axis of the pill (a row while it lies down, a column once it stands up).
+    // The theme switch moves as one piece while the panel moves: in every frame the thumb sits
+    // on the chosen option, the switch's layout box never changes (nothing in the foot reflows),
+    // and the pill stays inside the visible panel. It ends standing up (Dark at the bottom),
+    // then lying down again (Dark on the right).
     // A script click: in dev the Next indicator covers the bottom-left corner.
     await aside.getByRole("radio", { name: "Dark" }).evaluate((el) => (el as HTMLElement).click());
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     await page.waitForTimeout(600);
     const sample = () =>
       page.evaluate(async () => {
-        const pill = document.querySelector<HTMLElement>("#app-sidebar .theme-switch")!;
+        const panel = document.querySelector<HTMLElement>("#app-sidebar")!;
+        const pill = panel.querySelector<HTMLElement>(".theme-switch")!;
         const thumb = pill.querySelector<HTMLElement>(".theme-switch-thumb")!;
-        document.querySelector<HTMLElement>('#app-sidebar button[aria-controls="app-sidebar"]')!.click();
-        const frames: { x: number; y: number }[] = [];
+        const [system, , dark] = [...pill.querySelectorAll<HTMLElement>("[role=radio]")];
+        const center = (el: HTMLElement) => {
+          const r = el.getBoundingClientRect();
+          return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
+        };
+        const box = () => `${pill.offsetLeft},${pill.offsetTop},${pill.offsetWidth},${pill.offsetHeight}`;
+        const box0 = box();
+        panel.querySelector<HTMLElement>('button[aria-controls="app-sidebar"]')!.click();
+        const misses: string[] = [];
         const t0 = performance.now();
         while (performance.now() - t0 < 800) {
-          const r = thumb.getBoundingClientRect(), p = pill.getBoundingClientRect();
-          frames.push({ x: Math.round(r.left - p.left), y: Math.round(r.top - p.top) });
+          const t = center(thumb), d = center(dark);
+          if (Math.abs(t.x - d.x) > 1 || Math.abs(t.y - d.y) > 1) misses.push(`thumb off Dark ${JSON.stringify({ t, d })}`);
+          if (box() !== box0) misses.push(`layout moved ${box()}`);
+          const visibleRight = panel.getBoundingClientRect().width - (parseFloat(getComputedStyle(panel).clipPath.split(" ")[1] ?? "0") || 0);
+          if (pill.getBoundingClientRect().right > visibleRight + 1) misses.push(`pill past the panel edge`);
           await new Promise(requestAnimationFrame);
         }
-        return frames;
+        return { misses, system: center(system), dark: center(dark) };
       });
-    const onOneAxis = (f: { x: number; y: number }) => Math.min(Math.abs(f.x - 4), Math.abs(f.y - 4)) <= 1;
     const collapsing = await sample();
-    expect(collapsing.filter((f) => !onOneAxis(f))).toEqual([]);
-    expect(collapsing.at(-1)).toEqual({ x: 4, y: 92 }); // standing up, Dark at the bottom
+    expect(collapsing.misses).toEqual([]);
+    expect(collapsing.dark.x).toBe(collapsing.system.x); // standing up...
+    expect(collapsing.dark.y - collapsing.system.y).toBe(88); // ...Dark at the bottom
     const opening = await sample();
-    expect(opening.filter((f) => !onOneAxis(f))).toEqual([]);
-    expect(opening.at(-1)).toEqual({ x: 92, y: 4 }); // lying down, Dark on the right
+    expect(opening.misses).toEqual([]);
+    expect(opening.dark.y).toBe(opening.system.y); // lying down...
+    expect(opening.dark.x - opening.system.x).toBe(88); // ...Dark on the right
+  });
+
+  test("a tapped tab looks active at once; aria-current waits for its page", async ({ page }) => {
+    await signIn(page);
+    // Hold the Dashboard's page data back so the in-between moment is visible.
+    await page.route(/\/app\/dashboard/, async (route) => {
+      await new Promise((r) => setTimeout(r, 1500));
+      await route.continue().catch(() => {});
+    });
+    const nav = page.getByRole("navigation", { name: "Main" });
+    const dashboard = nav.getByRole("link", { name: "Dashboard" });
+    await dashboard.click();
+    await expect(dashboard).toHaveClass(/rail-on/, { timeout: 500 });
+    await expect(nav.getByRole("link", { name: "Today" })).not.toHaveClass(/rail-on/);
+    await expect(nav.getByRole("link", { name: "Today" })).toHaveAttribute("aria-current", "page");
+    await expect(page).toHaveURL(/\/app\/dashboard/);
+    await expect(dashboard).toHaveAttribute("aria-current", "page");
+    await expect(dashboard).toHaveClass(/rail-on/);
   });
 
   test("the sidebar holds exactly the Owner's four items", async ({ page }) => {

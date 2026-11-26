@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
-import { useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { NavIcon } from "./icons";
 import { useSidebarCollapsed } from "./sidebar";
 import type { NavKey } from "./staff";
@@ -20,15 +20,62 @@ function activeKey(pathname: string, items: readonly NavItem[]): NavKey | undefi
 }
 
 /**
+ * The tab the person just tapped, before its page lands (one for the whole app, shared by the
+ * rail and the tab bar). The active look (capsule, indicator, filled icon) moves to it on the
+ * tap itself; aria-current stays on the real route. Cleared when the path changes, when that
+ * Link's navigation ends without reaching it (failed or cancelled: see PendingWatch), and after
+ * 10s at the latest, so the look always falls back to the real route.
+ */
+let pendingHref: string | null = null;
+let pendingTimer: number | undefined;
+const pendingListeners = new Set<() => void>();
+function setPendingHref(href: string | null) {
+  if (pendingHref === href) return;
+  pendingHref = href;
+  window.clearTimeout(pendingTimer);
+  if (href) pendingTimer = window.setTimeout(() => setPendingHref(null), 10_000);
+  pendingListeners.forEach((l) => l());
+}
+function subscribePending(onChange: () => void) {
+  pendingListeners.add(onChange);
+  return () => pendingListeners.delete(onChange);
+}
+
+/** The real active tab (for aria-current) and the one to draw as active (the tapped one while it loads). */
+function useActiveTabs(items: readonly NavItem[]) {
+  const pathname = usePathname();
+  const pending = useSyncExternalStore(subscribePending, () => pendingHref, () => null);
+  useEffect(() => setPendingHref(null), [pathname]);
+  const current = activeKey(pathname, items);
+  const shown = pending ? (activeKey(pending, items) ?? current) : current;
+  return { current, shown };
+}
+
+/** On a client-side navigation (not a new-tab click), draw that tab as active now (none if it is the current one). */
+function onNavigateTo(href: string) {
+  return () => setPendingHref(under(window.location.pathname, href) ? null : href);
+}
+
+/** Inside each tab's Link: when its navigation ends without landing on it (failed, cancelled), drop the pending look. */
+function PendingWatch({ href }: { href: string }) {
+  const { pending } = useLinkStatus();
+  const was = useRef(false);
+  useEffect(() => {
+    if (was.current && !pending && pendingHref === href && !under(window.location.pathname, href)) setPendingHref(null);
+    was.current = pending;
+  }, [pending, href]);
+  return null;
+}
+
+/**
  * The phone's bottom tab bar (below 1024px): icon + label per tab on --surface with a --line
  * top edge, 64px tall plus the phone's safe area. The active tab is ink, semibold, with a
  * filled icon and aria-current="page"; the others are muted. No color. A short ink bar at
  * the top edge slides to the active tab (translate); tabs give a press under the thumb.
  */
 export function TabBar({ items, label }: { items: NavItem[]; label: string }) {
-  const pathname = usePathname();
-  const current = activeKey(pathname, items);
-  const activeIndex = items.findIndex((i) => i.key === current);
+  const { current, shown } = useActiveTabs(items);
+  const activeIndex = items.findIndex((i) => i.key === shown);
   return (
     <nav
       aria-label={label}
@@ -44,18 +91,20 @@ export function TabBar({ items, label }: { items: NavItem[]; label: string }) {
       </span>
       <ul className="grid h-[var(--tabbar-h)]" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
         {items.map((item) => {
-          const active = item.key === current;
+          const active = item.key === shown;
           return (
             <li key={item.key} className="flex">
               <Link
                 href={item.href}
-                aria-current={active ? "page" : undefined}
+                onNavigate={onNavigateTo(item.href)}
+                aria-current={item.key === current ? "page" : undefined}
                 className={`press flex flex-1 flex-col items-center justify-center gap-1 rounded-lg text-sm transition-colors ${focusRing} ${
                   active ? "font-semibold text-ink" : "font-medium text-muted hover:text-ink"
                 }`}
               >
                 <NavIcon name={item.key} filled={active} />
                 <span className="max-w-full truncate px-1 leading-none">{item.label}</span>
+                <PendingWatch href={item.href} />
               </Link>
             </li>
           );
@@ -72,18 +121,26 @@ export function RailLink({
   label,
   icon,
   active = false,
+  current = active,
   collapsed,
+  tab = false,
 }: {
   href: string;
   label: string;
   icon: React.ReactNode;
+  /** Drawn as the active row (the real route, or the tab just tapped while it loads). */
   active?: boolean;
+  /** The real route: aria-current. */
+  current?: boolean;
   collapsed: boolean;
+  /** A main tab: its tap moves the active look at once (see pendingHref). */
+  tab?: boolean;
 }) {
   return (
     <Link
       href={href}
-      aria-current={active ? "page" : undefined}
+      onNavigate={tab ? onNavigateTo(href) : undefined}
+      aria-current={current ? "page" : undefined}
       // The tooltip only when the label is hidden; the label itself stays readable to screen readers.
       title={collapsed ? label : undefined}
       className={`rail-item press flex min-h-12 items-center gap-3 rounded-xl px-3 ${focusRing} ${
@@ -93,23 +150,23 @@ export function RailLink({
       {/* The icon never shrinks: in the 48px rail row the label overflows (faded) instead. */}
       <span className="flex shrink-0">{icon}</span>
       <span className="rail-fade whitespace-nowrap">{label}</span>
+      {tab && <PendingWatch href={href} />}
     </Link>
   );
 }
 
 /** The same items as rows in the desktop sidebar (from 1024px). The active row sits one tone step up. */
 export function SidebarNav({ items, label, initialCollapsed }: { items: NavItem[]; label: string; initialCollapsed: boolean }) {
-  const pathname = usePathname();
   const collapsed = useSidebarCollapsed(initialCollapsed);
-  const current = activeKey(pathname, items);
+  const { current, shown } = useActiveTabs(items);
   return (
     <nav aria-label={label}>
       <ul className="flex flex-col gap-1">
         {items.map((item) => {
-          const active = item.key === current;
+          const active = item.key === shown;
           return (
             <li key={item.key}>
-              <RailLink href={item.href} label={item.label} active={active} collapsed={collapsed} icon={<NavIcon name={item.key} filled={active} />} />
+              <RailLink tab href={item.href} label={item.label} active={active} current={item.key === current} collapsed={collapsed} icon={<NavIcon name={item.key} filled={active} />} />
             </li>
           );
         })}
