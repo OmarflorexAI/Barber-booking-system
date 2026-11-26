@@ -118,10 +118,13 @@ describe("paying online", () => {
 
   it("frees the time when the 10 minutes run out, and refunds a payment that arrives after", async () => {
     const { booking } = await payOnline();
-    expect(await payments(min(9)).releaseExpiredHolds()).toEqual({ released: 0 });
-    expect(await payments(min(11)).releaseExpiredHolds()).toEqual({ released: 1 });
+    // The sweep is database-wide (the shared dev DB can hold other Shops' stale holds), so
+    // assert on this Booking rather than on the global count.
+    await payments(min(9)).releaseExpiredHolds();
+    expect(await bookingRow(booking.id)).toMatchObject({ status: "pending_payment" });
+    expect((await payments(min(11)).releaseExpiredHolds()).released).toBeGreaterThanOrEqual(1);
     expect(await bookingRow(booking.id)).toMatchObject({ status: "cancelled" });
-    expect(fake.calls.find((c) => c.op === "expire")!.args).toMatchObject({ accountId: "acct_test", checkoutRef: `cs_${booking.id}` });
+    expect(fake.calls.find((c) => c.op === "expire" && (c.args as { checkoutRef?: string }).checkoutRef === `cs_${booking.id}`)!.args).toMatchObject({ accountId: "acct_test" });
 
     // Someone else can book that time now.
     await book(shop);

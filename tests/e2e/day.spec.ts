@@ -112,7 +112,38 @@ test.beforeAll(async () => {
   await booking("jay", { barber: ids.dre, client: "Jay Park", at: at(220), status: "pending_payment", paid: false });
   await booking("tom", { barber: ids.carlos, client: "Tom Rivera", at: at(60) });
   await booking("ben", { barber: ids.luis, client: "Ben Ortiz", at: at(30) });
+  seededAnchor = anchor;
 });
+
+let seededAnchor = 0;
+
+/**
+ * A Walk-in starts at the real "now". The seeded day is clamped to today's date, so late at
+ * night (or very early) one of Dre's seeded rows can sit on top of now. Move that row into a
+ * free gap of the seeded day (the 100 minutes before Maria are always empty) so the Walk-in fits.
+ */
+async function freeDreAtNow() {
+  const from = new Date(Date.now() - 5 * MIN);
+  const to = new Date(Date.now() + 40 * MIN);
+  const clashes = await sql<{ id: string }[]>`
+    select id from public.bookings
+    where barber_id = ${ids.dre} and status <> 'cancelled' and starts_at < ${to} and blocked_until > ${from}`;
+  for (const { id } of clashes) {
+    const taken = await sql<{ starts_at: Date; blocked_until: Date }[]>`
+      select starts_at, blocked_until from public.bookings where barber_id = ${ids.dre} and status <> 'cancelled' and id <> ${id}`;
+    const free = [-60, -30, 0]
+      .map((m) => seededAnchor + m * MIN)
+      .find((s) => {
+        const e = s + 30 * MIN;
+        const overlaps = (a: number, b: number) => s < b && e > a;
+        return !overlaps(from.getTime(), to.getTime()) && !taken.some((t) => overlaps(t.starts_at.getTime(), t.blocked_until.getTime()));
+      });
+    if (free === undefined) throw new Error("no free gap to move a clashing seeded row into");
+    const starts = new Date(free);
+    const ends = new Date(free + 30 * MIN);
+    await sql`update public.bookings set starts_at = ${starts}, ends_at = ${ends}, blocked_until = ${ends} where id = ${id}`;
+  }
+}
 
 test.afterAll(async () => {
   if (ids.shop) await sql`delete from public.shops where id = ${ids.shop}`;
@@ -174,6 +205,7 @@ test("mark a Booking arrived from its sheet", async ({ page }) => {
 });
 
 test("add a walk-in from the big button", async ({ page }) => {
+  await freeDreAtNow();
   await openDre(page);
   await page.getByRole("button", { name: "Add walk-in" }).click();
   const sheet = page.getByRole("dialog", { name: "Add a walk-in" });
