@@ -39,7 +39,7 @@ type RowKey = Exclude<SettingsKey, "services" | "barbers"> | "texts" | "telegram
  * The Shop profile, Services and Barbers live on the Shop tab (/app/shop) now.
  */
 const ROWS: { key: RowKey; href?: string; pro?: true }[] = [
-  { key: "hours" },
+  { key: "hours", href: "/app/settings/hours" },
   { key: "rules", href: "/app/settings/rules" },
   { key: "blocklist", href: "/app/settings/blocklist" },
   { key: "payments", pro: true },

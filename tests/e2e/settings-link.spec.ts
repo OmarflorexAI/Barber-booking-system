@@ -57,8 +57,7 @@ test("the Owner opens the booking link page and sees the URL and QR code", async
   // Built pages link; the rest are plain rows.
   await expect(page.getByRole("link", { name: /Booking link & QR code/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /Export clients/ })).toBeVisible();
-  await expect(page.getByRole("link", { name: /Hours & closed days/ })).toHaveCount(0);
-  await expect(page.getByText("Hours & closed days")).toBeVisible();
+  await expect(page.getByRole("link", { name: /Hours & closed days/ })).toHaveAttribute("href", "/app/settings/hours");
 
   await page.getByRole("link", { name: /Booking link & QR code/ }).click();
   await expect(page.getByRole("heading", { name: "Booking link & QR code" })).toBeVisible();
