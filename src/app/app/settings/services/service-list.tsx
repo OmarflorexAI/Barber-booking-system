@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Notice } from "@/components/notice";
+import { Select } from "@/components/ui/select";
 import { dictionaries, type Locale } from "@/lib/i18n/dictionaries";
 import { archiveServiceAction, reorderServicesAction, saveServiceAction } from "./actions";
 
@@ -315,43 +316,39 @@ function ServiceSheet(props: {
                 </span>
               </label>
               <div className="grid grid-cols-1 gap-5 min-[400px]:grid-cols-2">
-                <label className="flex min-w-0 flex-col gap-1.5">
-                  <span className="text-sm font-medium">{s.duration}</span>
-                  <select
-                    className="field font-mono tabular-nums"
+                <div className="flex min-w-0 flex-col gap-1.5">
+                  <span id="service-duration-label" className="text-sm font-medium">
+                    {s.duration}
+                  </span>
+                  <Select
+                    mono
                     name="duration"
+                    aria-labelledby="service-duration-label"
                     value={duration}
-                    onChange={(e) => {
-                      setDuration(Number(e.target.value));
+                    options={withCurrent(DURATIONS, item?.durationMin ?? 30).map((m) => ({ value: m, label: s.hours(m) }))}
+                    onChange={(m) => {
+                      setDuration(m);
                       if (error) setError(null);
                     }}
-                  >
-                    {withCurrent(DURATIONS, item?.durationMin ?? 30).map((m) => (
-                      <option key={m} value={m}>
-                        {s.hours(m)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="flex min-w-0 flex-col gap-1.5">
-                  <span className="text-sm font-medium">{s.buffer}</span>
-                  <select
-                    className="field font-mono tabular-nums"
+                  />
+                </div>
+                <div className="flex min-w-0 flex-col gap-1.5">
+                  <span id="service-buffer-label" className="text-sm font-medium">
+                    {s.buffer}
+                  </span>
+                  <Select
+                    mono
                     name="buffer"
-                    value={buffer}
+                    aria-labelledby="service-buffer-label"
                     aria-describedby="service-buffer-hint"
-                    onChange={(e) => {
-                      setBuffer(Number(e.target.value));
+                    value={buffer}
+                    options={withCurrent(BUFFERS, item?.bufferMin ?? 0).map((m) => ({ value: m, label: m === 0 ? s.noBuffer : s.minutes(m) }))}
+                    onChange={(m) => {
+                      setBuffer(m);
                       if (error) setError(null);
                     }}
-                  >
-                    {withCurrent(BUFFERS, item?.bufferMin ?? 0).map((m) => (
-                      <option key={m} value={m}>
-                        {m === 0 ? s.noBuffer : s.minutes(m)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                  />
+                </div>
               </div>
               <p id="service-buffer-hint" className="-mt-3 text-sm text-muted">
                 {s.bufferHint}

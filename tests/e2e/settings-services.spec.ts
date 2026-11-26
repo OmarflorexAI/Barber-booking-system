@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { config } from "dotenv";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import postgres from "postgres";
 
 config({ path: ".env.local", quiet: true });
@@ -9,7 +9,7 @@ config({ path: ".env.local", quiet: true });
 /**
  * Owner Settings → Services & prices on a phone: add "Fade" 45 min, give the Barber a price
  * (straight in SQL until the Barber profile has prices) so it shows on /b, edit it to 30 min,
- * an off-grid duration refused with a notice, reorder, archive behind a confirm. Builds a
+ * no off-grid duration offered, the list's Escape and keys, reorder, archive behind a confirm. Builds a
  * throwaway Shop (random slug) with one Owner sign-in and one Barber, and deletes it afterwards.
  */
 const sql = postgres(process.env.DATABASE_URL!, { prepare: false, max: 1, onnotice: () => {} });
@@ -81,7 +81,7 @@ test("the Owner adds, edits, reorders and archives a Service", async ({ page }) 
   await expect(sheet.getByRole("alert")).toContainText("Type the Service's name in English.");
   await sheet.getByLabel("Name in English").fill("Fade");
   await sheet.getByLabel("Name in Spanish (optional)").fill("Degradado");
-  await sheet.getByLabel("How long it takes").selectOption({ label: "45 min" });
+  await choose(sheet, "How long it takes", "45 min");
   await sheet.getByRole("button", { name: "Save Service" }).click();
   await expect(sheet).toBeHidden();
   const fadeRow = page.getByRole("button", { name: "Edit Fade" });
@@ -101,20 +101,28 @@ test("the Owner adds, edits, reorders and archives a Service", async ({ page }) 
   await fadeRow.click();
   const edit = page.getByRole("dialog", { name: "Edit Service" });
   await expect(edit.getByLabel("Name in English")).toHaveValue("Fade");
-  await edit.getByLabel("How long it takes").selectOption({ label: "30 min" });
+  await choose(edit, "How long it takes", "30 min");
   await edit.getByRole("button", { name: "Save Service" }).click();
   await expect(edit).toBeHidden();
   await expect(fadeRow).toContainText("30 min");
 
-  // A duration off the 15-minute grid isn't offered, and a forged one is refused with a notice.
+  // A duration off the 15-minute grid isn't offered (a forged one is refused by the engine:
+  // tests/engine/shop-admin.test.ts). Escape closes only the list, not the sheet.
   await fadeRow.click();
-  const duration = edit.getByLabel("How long it takes");
-  await expect(duration.locator("option[value='20']")).toHaveCount(0);
-  await duration.evaluate((el: HTMLSelectElement) => el.add(new Option("20 min", "20")));
-  await duration.selectOption("20");
-  await edit.getByRole("button", { name: "Save Service" }).click();
-  await expect(edit.getByRole("alert")).toContainText("15-minute steps");
-  await expect(edit.getByLabel("Name in English")).toHaveValue("Fade");
+  const duration = edit.getByRole("combobox", { name: "How long it takes" });
+  await duration.click();
+  await expect(edit.getByRole("listbox")).toBeVisible();
+  await expect(edit.getByRole("option", { name: "30 min", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(edit.getByRole("option", { name: "20 min", exact: true })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(edit.getByRole("listbox")).toBeHidden();
+  await expect(edit).toBeVisible();
+  await expect(duration).toBeFocused();
+  // The keyboard: Down opens the list, Down again moves to 45 min, Enter picks it.
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(duration).toHaveText("45 min");
   await edit.getByRole("button", { name: "Close" }).click();
   await expect(edit).toBeHidden();
   const [still] = await sql<{ duration_min: number }[]>`select duration_min from public.services where id = ${fade.id}`;
@@ -160,10 +168,17 @@ test("in Spanish the list uses the Spanish name and the empty state offers Add",
   const sheet = page.getByRole("dialog", { name: "Nuevo servicio" });
   await sheet.getByLabel("Nombre en inglés", { exact: true }).fill("Beard trim");
   await sheet.getByLabel("Nombre en español (opcional)").fill("Arreglo de barba");
-  await sheet.getByLabel("Cuánto dura").selectOption({ label: "15 min" });
-  await sheet.getByLabel("Tiempo para limpiar después").selectOption({ label: "5 min" });
+  await choose(sheet, "Cuánto dura", "15 min");
+  await choose(sheet, "Tiempo para limpiar después", "5 min");
   await sheet.getByRole("button", { name: "Guardar servicio" }).click();
   await expect(sheet).toBeHidden();
   await expect(page.getByRole("button", { name: "Editar Arreglo de barba" })).toContainText("+ 5 min de limpieza");
   await noSideways(page);
 });
+
+/** Opens the staff app's Select by its label and picks the option by its text. */
+async function choose(scope: Locator, label: string, option: string) {
+  await scope.getByRole("combobox", { name: label }).click();
+  await scope.getByRole("listbox", { name: label }).getByRole("option", { name: option, exact: true }).click();
+  await expect(scope.getByRole("combobox", { name: label })).toHaveText(option);
+}

@@ -148,8 +148,10 @@ test("the Owner fills in Luis's profile and a Spanish-reading Client sees it on 
   for (const day of ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]) {
     const row = week.getByRole("listitem").filter({ has: page.getByRole("switch", { name: `Works on ${day}` }) });
     await row.getByRole("switch").click();
-    await row.getByRole("combobox", { name: "From", exact: true }).selectOption("10:00");
-    await row.getByRole("combobox", { name: "To", exact: true }).selectOption("18:00");
+    await row.getByRole("combobox", { name: "From", exact: true }).click();
+    await row.getByRole("listbox", { name: "From", exact: true }).getByRole("option", { name: /^10:00\sAM$/ }).click();
+    await row.getByRole("combobox", { name: "To", exact: true }).click();
+    await row.getByRole("listbox", { name: "To", exact: true }).getByRole("option", { name: /^6:00\sPM$/ }).click();
   }
   await week.getByRole("button", { name: "Save hours" }).click();
   await expect(week.getByRole("status")).toHaveText("Hours saved.");

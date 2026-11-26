@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Notice } from "@/components/notice";
+import { Select } from "@/components/ui/select";
 import { dictionaries, formatDay, formatTime, type Locale } from "@/lib/i18n/dictionaries";
 import { addDayOffAction, removeDayOffAction, saveHoursAction } from "./hours-actions";
 import { focusRing, Switch } from "./prices-list";
@@ -94,23 +95,22 @@ export function HoursEditor({ shopId, barberId, locale, week }: { shopId: string
     });
   }
 
-  const timeSelect = (wd: number, label: string, value: string, onChange: (v: string) => void) => (
-    <label className="flex min-w-0 flex-col gap-1.5">
-      <span className="text-sm text-muted">{label}</span>
-      <select
-        className="field font-mono tabular-nums"
+  const timeOptions = TIMES.map((t) => ({ value: t, label: timeLabel(t, locale) }));
+  const timeSelect = (wd: number, key: string, label: string, value: string, onChange: (v: string) => void) => (
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <span id={`hours-${wd}-${key}`} className="text-sm text-muted">
+        {label}
+      </span>
+      <Select
+        mono
+        aria-labelledby={`hours-${wd}-${key}`}
         value={value}
+        options={timeOptions}
         aria-invalid={bad.has(wd) || undefined}
         aria-describedby={bad.has(wd) ? "hours-error" : undefined}
-        onChange={(e) => onChange(e.target.value)}
-      >
-        {TIMES.map((t) => (
-          <option key={t} value={t}>
-            {timeLabel(t, locale)}
-          </option>
-        ))}
-      </select>
-    </label>
+        onChange={onChange}
+      />
+    </div>
   );
 
   return (
@@ -145,14 +145,14 @@ export function HoursEditor({ shopId, barberId, locale, week }: { shopId: string
               {d.on && (
                 <div className="flex flex-col gap-3 pb-4">
                   <div className="grid grid-cols-2 gap-3">
-                    {timeSelect(wd, h.from, d.start, (v) => set(wd, { start: v }))}
-                    {timeSelect(wd, h.to, d.end, (v) => set(wd, { end: v }))}
+                    {timeSelect(wd, "from", h.from, d.start, (v) => set(wd, { start: v }))}
+                    {timeSelect(wd, "to", h.to, d.end, (v) => set(wd, { end: v }))}
                   </div>
                   {d.hasBreak ? (
                     <>
                       <div className="grid grid-cols-2 gap-3">
-                        {timeSelect(wd, h.breakFrom, d.breakStart, (v) => set(wd, { breakStart: v }))}
-                        {timeSelect(wd, h.breakTo, d.breakEnd, (v) => set(wd, { breakEnd: v }))}
+                        {timeSelect(wd, "break-from", h.breakFrom, d.breakStart, (v) => set(wd, { breakStart: v }))}
+                        {timeSelect(wd, "break-to", h.breakTo, d.breakEnd, (v) => set(wd, { breakEnd: v }))}
                       </div>
                       <button type="button" className={TEXT_BTN} onClick={() => set(wd, { hasBreak: false })}>
                         {h.removeBreak}

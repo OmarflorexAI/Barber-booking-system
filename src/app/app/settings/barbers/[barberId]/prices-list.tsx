@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
 import { Notice } from "@/components/notice";
+import { Select } from "@/components/ui/select";
 import { dictionaries, type Locale } from "@/lib/i18n/dictionaries";
 import { removePriceAction, savePriceAction } from "./prices-actions";
 
@@ -252,21 +253,21 @@ function PriceRow({ shopId, barberId, locale, today, item }: { shopId: string; b
                 />
               </span>
             </label>
-            <label className="flex min-w-0 flex-col gap-1.5">
-              <span className="text-sm font-medium">{p.duration}</span>
-              <select
-                className="field font-mono tabular-nums"
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <span id={`${id}-duration`} className="text-sm font-medium">
+                {p.duration}
+              </span>
+              <Select
+                mono
+                aria-labelledby={`${id}-duration`}
                 value={duration ?? ""}
-                onChange={(e) => setDuration(e.target.value ? Number(e.target.value) : null)}
-              >
-                <option value="">{p.sameAsShop(hours(item.shopDurationMin))}</option>
-                {durations.map((m) => (
-                  <option key={m} value={m}>
-                    {hours(m)}
-                  </option>
-                ))}
-              </select>
-            </label>
+                options={[
+                  { value: "" as const, label: p.sameAsShop(hours(item.shopDurationMin)) },
+                  ...durations.map((m) => ({ value: m, label: hours(m) })),
+                ]}
+                onChange={(v) => setDuration(v === "" ? null : v)}
+              />
+            </div>
           </div>
 
           {hasSpecial ? (
