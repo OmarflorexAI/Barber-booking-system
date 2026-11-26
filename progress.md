@@ -1,8 +1,16 @@
 # Progress: Barber Master (booking system)
 
-Last updated: 2026-11-20, language moved to Settings (now its own row and page), the landing is English only, and the theme switch glitch is fixed (below). Before it: the second security audit pass (its open items are under "START HERE" below). Source of requirements: `Barbershop Booking System PRD.md`.
+Last updated: 2026-11-26, the code-side leftovers of the audit list (two flaky tests, the drill-down bars, docs drift; below). Everything else under "START HERE" waits on the user. Source of requirements: `Barbershop Booking System PRD.md`.
 
 ## Where we are
+
+### Done 2026-11-26: flaky tests, drill-down bars, docs drift
+- **`day.spec` "add a walk-in from the big button"** no longer fails late at night: the seeded day is clamped to today, so after about 8 PM one of Dre's rows sat on "now" and the Walk-in hit the no-double-booking constraint. The test now moves any of Dre's rows that overlap now..now+40 min into the always-empty gap before Maria (`freeDreAtNow()`). Checked twice: as is (7 passed) and with the seed forced 100 min back so Kevin sits on now (7 passed).
+- **`payments.test.ts` "frees the time when the 10 minutes run out"** no longer counts other Shops' stale holds: it checks this Booking's status before and after the sweep and finds the `expire` call by its checkout ref (12 passed).
+- **Drill-down sheets (`drilldown-sheet.tsx`):** the hour bars and the Barber's day bars now sit in capsule tracks (`--s-seg-track`) that clip them, with the counts in a row above, like the week chart; the baseline hairline and the 3px stub are gone. Shots: `.impeccable/review/drilldown-2026-11-26/` (gitignored; `DASHBOARD_SHOTS=drilldown-2026-11-26 npx playwright test tests/e2e/dashboard.spec.ts`). `dashboard.spec.ts` 6 passed.
+- **Docs:** CLAUDE.md names Hanken Grotesk (not Geist). DESIGN.md → App: the "Build status" paragraph is current and the staff app's iOS recipe (2026-11-19) is written down; the `.c-card` follow-up for Settings' rows and Today's list stays open there.
+- **Already fine:** `.gitignore` keeps `.env.example` (`!.env.example` after `.env*`), so nothing to revert.
+- **Checks:** typecheck and lint clean.
 
 ### Done 2026-11-20: language in Settings, an English-only landing, the theme switch glitch
 - **Asks (user):** the dashboard's language becomes a Settings row, not a sidebar button; the landing has no language button, so the browser offers to translate; the theme switch stops glitching when the sidebar hides or shows; sweep the dashboard and landing for glitches like it.
