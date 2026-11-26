@@ -162,22 +162,24 @@ export function DayDetail({ day, hours, barbers, locale }: { day: Day; hours: Da
             </div>
           </div>
           <div aria-hidden="true">
-            <div className="flex h-32 items-stretch gap-1 border-b border-line">
+            {/* Same look as the week chart: each hour is a capsule track that clips its bar, so
+                the foot is rounded and the top keeps its own rounded corners. Counts sit above. */}
+            <div className="flex h-32 items-stretch gap-1">
               {day.byHour.map((h, i) => {
                 const total = h.bookings + h.walkIns;
                 return (
-                  <div key={h.hour} className="flex min-w-0 flex-1 flex-col items-center justify-end gap-1">
-                    {total > 0 && (
-                      <span className={`font-mono text-xs text-muted tabular-nums ${fadeIn}`} style={delay(160 + i * 25)}>
-                        {total}
-                      </span>
-                    )}
-                    <div
-                      className={`flex w-full max-w-8 flex-col overflow-hidden rounded-t-md ${growY}`}
-                      style={{ height: total ? `${(total / hourMax) * 80}%` : "0px", ...delay(i * 25) }}
-                    >
-                      {h.walkIns > 0 && <div className="bg-data-soft" style={{ flexGrow: h.walkIns }} />}
-                      {h.bookings > 0 && <div className="bg-data" style={{ flexGrow: h.bookings }} />}
+                  <div key={h.hour} className="flex min-w-0 flex-1 flex-col items-center gap-1">
+                    <span className={`font-mono text-xs leading-4 text-muted tabular-nums ${total ? "" : "invisible"} ${fadeIn}`} style={delay(160 + i * 25)}>
+                      {total}
+                    </span>
+                    <div className="relative w-full max-w-8 flex-1 overflow-hidden rounded-md bg-(--s-seg-track)">
+                      <div
+                        className={`absolute inset-x-0 bottom-0 flex flex-col overflow-hidden rounded-t-md ${growY}`}
+                        style={{ height: total ? `${(total / hourMax) * 100}%` : "0px", ...delay(i * 25) }}
+                      >
+                        {h.walkIns > 0 && <div className="bg-data-soft" style={{ flexGrow: h.walkIns }} />}
+                        {h.bookings > 0 && <div className="bg-data" style={{ flexGrow: h.bookings }} />}
+                      </div>
                     </div>
                   </div>
                 );
@@ -268,18 +270,20 @@ export function BarberDetail({ barber, dates, today, locale }: { barber: Barber;
           {d.perDay}
         </h3>
         <div aria-hidden="true">
-          <div className="flex h-28 items-stretch gap-2 border-b border-line">
+          <div className="flex h-28 items-stretch gap-2">
             {barber.days.map((n, i) => {
               const isToday = dates[i] === today;
               return (
-                <div key={dates[i] ?? i} className="flex min-w-0 flex-1 flex-col items-center justify-end gap-1">
-                  <span className={`font-mono text-xs tabular-nums ${isToday ? "font-semibold text-ink" : "text-muted"} ${fadeIn}`} style={delay(160 + i * 40)}>
+                <div key={dates[i] ?? i} className="flex min-w-0 flex-1 flex-col items-center gap-1">
+                  <span className={`font-mono text-xs leading-4 tabular-nums ${isToday ? "font-semibold text-ink" : "text-muted"} ${fadeIn}`} style={delay(160 + i * 40)}>
                     {n}
                   </span>
-                  <div
-                    className={`w-full max-w-9 rounded-t-md ${n ? (isToday ? "bg-data" : "bg-data-soft") : "bg-line"} ${growY}`}
-                    style={{ height: n ? `${(n / max) * 80}%` : "3px", ...delay(i * 40) }}
-                  />
+                  <div className="relative w-full max-w-9 flex-1 overflow-hidden rounded-lg bg-(--s-seg-track)">
+                    <div
+                      className={`absolute inset-x-0 bottom-0 rounded-t-lg ${isToday ? "bg-data" : "bg-data-soft"} ${growY}`}
+                      style={{ height: `${(n / max) * 100}%`, ...delay(i * 40) }}
+                    />
+                  </div>
                 </div>
               );
             })}
