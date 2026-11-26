@@ -18,6 +18,119 @@ The barber gets an alert on Telegram or by email with a link to their day, so no
 
 We set up every shop ourselves. A platform admin creates the shop, imports the client list, registers the shop for text messages and trains the owner. The first month is free and billing is by hand after that.
 
+## Simplified flow (decided 2026-11-26)
+
+Booking took too many steps. A grilling with the user on 2026-11-26 settled a simpler product, built from three mockups (Client home, booking, Owner dashboard). **Where this section disagrees with older text in this PRD, this section wins.** Decisions are numbered R1–R41 so they don't clash with PLAN.md's Q numbers.
+
+### What stays
+
+- **The engine and its rules stay** (R1): no double booking, the 10-minute payment hold, automatic refunds, the outbox, times stored in UTC. Only the screens change, plus the new data listed below.
+- **Clients have no account** and give their name and phone number (R2). The phone field stays: texts, the 2-unpaid-Bookings limit and the blocklist need it.
+- **Barbers never sign in** (PLAN.md Q11, confirmed again on 2026-11-26). Only the Owner uses the app.
+- **Owners sign in by email magic link** and create a Shop at `/setup` (R18).
+- **The Client page keeps its EN / ES switch** and defaults to the phone's language (R40).
+
+### Client home page (`/b/<shopSlug>`, what the QR code opens)
+
+- **Look** (R5, R37): the Shop's logo and cover photo, its own tagline in English and Spanish, and one of **8 preset accent colors** (R39) on the existing Apple-style base, with no neon glows. The default tagline is "Book your cut in under a minute" / "Reserva tu corte en menos de un minuto".
+- **No bottom bar for Clients** (R8). The page is one scroll.
+- **The main button** opens booking with "Any available Barber" selected (R4).
+- **Barber cards** (R6): photo, nickname, and specialties, plus real availability ("Available today" or the next free time) worked out from the schedule, and a **Book with <name>** button. No star ratings or booking counts until Google reviews are connected.
+- **Haircut cards** (R7): photo (optional), name, short description, price and duration. A Service without a photo shows a clean name-only tile. Tapping a card opens booking with that haircut picked (R4).
+- **Offers strip** (R9, R24): see "Offers" below.
+- **Footer** (R17): address (tap opens Maps), phone (tap to call), email, and Instagram, Facebook, TikTok and YouTube icons. An icon only shows when the Owner filled in that link.
+
+### Booking (one screen)
+
+- **One scrolling screen replaces the 4-step pager** (R3). From top to bottom it shows:
+  1. the Barber, with a "Change" option
+  2. the haircut
+  3. a row of the next **14 days**, with closed days dimmed (R22)
+  4. a grid of **free times only**; when a day is full, the next free day is suggested
+  5. a live summary
+  6. an optional note (R14)
+  7. name and phone
+  8. the button
+- **The button:** **Confirm** when online payments are off. When they are on, two buttons: **Pay now** and **Pay at the shop** (R16).
+- **Choices fill in from the entry point** (R4). A haircut the chosen Barber doesn't do is hidden, and coming from a haircut card offers only the Barbers who do it (R23). With "Any available Barber", a time shows if any Barber is free.
+- **One Service per Booking** (R14). There is no "add another service": Owners make combos like "Cut + Beard" as their own Service.
+- **Returning Clients** (R15): name and phone are remembered on the Client's phone (on the device only, no account), so a regular just taps Confirm.
+- **Done screen** (R25): the summary, **Add to calendar**, the manage link (change or cancel), and the Shop's address. The confirmation text carries the same link.
+
+### Barber alerts
+
+- **Each Barber gets an Email or a Text** (R32) when a Booking with them is **new, cancelled or moved** (R33). It carries the Client's name, haircut, day, time and phone. The **Owner** picks the channel on the Barber's page, since Barbers don't sign in. Email is the default; texts count against the Shop's daily text limit.
+- **Telegram is removed** (R41). Barbers connected to Telegram move to Email with no action needed; the Telegram code and settings are deleted.
+- **Reminders stay Client-only.**
+
+### Owner app: five tabs
+
+**Home · Bookings · Clients · Services · Profile** (R8, R11, R26, R31).
+
+- **Home:**
+  - a day switcher
+  - four tiles: Today · Confirmed · Pending · Cancelled (R13)
+  - Barber filter chips and the day's list
+  - an **Earned today** card (R21, R34): money from Done Bookings plus online payments, split **Cash · Zelle · Card**. Cancelled Bookings, No-shows and Bookings still to come are not counted.
+  - a link to **Reports** (week and month)
+- **Statuses** (R13): Pending means an online Booking waiting for payment (the 10-minute hold); Confirmed means booked; Cancelled means cancelled by the Client or staff. Done and No-show are actions on each row.
+- **Payment method** (R12): marking a Booking Done asks **Cash · Zelle · Card**. Online payments count as Card automatically. Zelle money never passes through us; we only record that it was used.
+- **Bookings:** a calendar for any day, with **+ New booking** for phone calls and Walk-ins.
+- **Clients** (R26, R35):
+  - search by name or phone; the list is ordered by most recent visit
+  - each Client shows their phone (tap to call or text), visits, total spent, last haircut and Barber, and Booking history
+  - a **Block** button (the blocklist moves here from Settings)
+- **Services:** a switch at the top for **Haircuts | Offers** (R31).
+  - Haircuts carry a photo, description, price and duration. There is one Shop price per haircut (R20); a per-Barber price change stays on that Barber's page. Clients see "from $X" only when Barbers' prices differ.
+- **Profile:**
+  - the Shop profile: logo, cover, accent color, tagline, address, social links
+  - **Barbers** (photo, bio, specialties, hours, and Email/Text alert channel)
+  - hours and closed days, payments, the QR code and link, language, data export, sign out
+- **Old URLs forward** (R27): the new tabs replace Today, Dashboard, Shop and Settings. Old URLs forward to the new tabs, so bookmarks and magic links keep working.
+
+### Offers
+
+An Offer (R9, R24) is a promo the Owner posts. It has:
+- a title and short text, with an optional photo
+- an optional special price on one haircut
+- an end date
+
+The special price applies to **every Barber** who does that haircut until the end date. It shows crossed-out on the haircut card and in the booking summary, and the Offer is bookable with one tap. There are no coupon codes. It reuses the per-Barber "special price" fields already in the database.
+
+### New data
+
+- **Services:** photo, description in English and Spanish, and one Shop price.
+- **Shops:** social links, a tagline in English and Spanish, and an accent color (a preset key).
+- **Barbers:** alert channel (`email` or `sms`).
+- **Bookings:** payment method (`cash`, `zelle` or `card`).
+- **Offers:** a new table.
+
+### Marketing page (`/`)
+
+- **The fake phone in the hero is removed** (R2, R19). The hero shows a real screenshot of `demo-shop`'s new Client page instead.
+- **Two pairs of sections merge:** Why + Facts, and Setup + First month.
+- The other sections stay.
+
+### Quality bar
+
+- **Phones first** (R28): the Client page is usable in **under 2 seconds on a mid-range Android over 4G**. Photos are resized and lazy-loaded, and there is no heavy animation. The full book-a-cut flow is tested on the Pixel 7 profile before each piece ships.
+- **Copy** (R36):
+  - short, plain and warm
+  - Spanish as a New York barbershop speaks it (*tú*, "Reserva con Javi", "Tu cita"), and English written in the same voice, not translated
+  - nothing we can't back up
+  - buttons say what happens next ("Confirm for 2:00 PM"), and errors say what to do
+  - every string gets a copy review before its step ships
+
+### Build order
+
+Ship these in order, each as its own small commits, working on `demo-shop` (R29):
+1. the Client home page
+2. one-screen booking and the done screen
+3. Owner Home with Earned today and Cash/Zelle/Card
+4. the Bookings, Clients, Services and Profile tabs, plus Barber alerts by Email/Text with Telegram removed
+5. Offers
+6. the marketing page trim and screenshot
+
 ## User Stories
 
 ### Client booking

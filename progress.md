@@ -1,8 +1,37 @@
 # Progress: Barber Master (booking system)
 
-Last updated: 2026-11-26 (later), six milestones from the user: premium dropdowns, edit/delete Bookings in Today, smooth sidebar and tabs, the Hours & closed days page, and the landing no longer links to a live booking page (below). Everything under "START HERE" that needs the user still does. Source of requirements: `Barbershop Booking System PRD.md`.
+Last updated: 2026-11-26 (night), the simplified-flow plan (see "NEXT" below). Before that, 2026-11-26 (later): six milestones from the user: premium dropdowns, edit/delete Bookings in Today, smooth sidebar and tabs, the Hours & closed days page, and the landing no longer links to a live booking page (below). Everything under "START HERE" that needs the user still does. Source of requirements: `Barbershop Booking System PRD.md`.
 
 ## Where we are
+
+### NEXT (decided 2026-11-26): the simplified flow, START HERE
+A grilling with the user (R1–R41) settled a simpler product. The full decisions are in the PRD section **"Simplified flow (decided 2026-11-26)"**, and the design notes are in DESIGN.md → "App (Operate mode)" → "Simplified flow". The engine stays; the screens, the Owner tabs and a few data fields change. Barbers still never sign in.
+
+**Build order** (small commits, built on `demo-shop`; e2e on the Pixel 7 profile and a copy review before each step ships):
+1. **Client home** `/b/<shopSlug>`:
+   - cover hero, tagline and main button
+   - Barber cards with real availability and no ratings
+   - haircut cards (Services get a photo and description)
+   - footer with social links
+   - 8 preset accent colors
+2. **One-screen booking**:
+   - Barber → haircut → 14 days → free times → summary → note → name and phone
+   - returning Clients remembered on the device
+   - Confirm, or Pay now / Pay at the shop
+   - a done screen with Add to calendar
+3. **Owner Home**:
+   - day switcher, the four tiles and Barber chips
+   - **Earned today** (Done Bookings plus online payments, split Cash · Zelle · Card)
+   - marking a Booking Done asks for the payment method
+4. **Other Owner tabs**: Bookings (calendar, + New booking), Clients (search, history, Block), Services (one Shop price) and Profile (Shop profile, Barbers, hours, payments, QR, language, export).
+   - Old URLs forward to the new tabs.
+   - Barber alerts become Email or Text, set by the Owner; Telegram is removed.
+5. **Offers** (Services → Haircuts | Offers): a special price for every Barber who does the haircut, until an end date.
+6. **Landing**:
+   - remove the hero phone and use a real screenshot of `demo-shop`
+   - merge Why + Facts and Setup + First month
+
+The audit items under "START HERE" below still need the user. The simplified flow doesn't replace them.
 
 ### Done 2026-11-26 (later): six milestones (user's list)
 - **M1 dropdowns:** one premium `Select` (`src/components/ui/select.tsx`: listbox in the top layer, glass + rim, check on the chosen row, keyboard + typeahead, flips above, hidden input for forms; CSS "Select" at the end of "Staff app (premium)"). It replaces every native `<select>` in the staff app (service form, Barber prices, Barber hours). The landing's lead form keeps its native select. Gap: the UI's "15-minute steps" notice has no e2e any more (the engine test still covers off-grid durations).

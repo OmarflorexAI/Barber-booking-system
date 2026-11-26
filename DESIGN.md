@@ -293,6 +293,18 @@ Decided in the G System UI grill (2026-11-13, all answers confirmed by the user;
 
 **The staff app wears the Client pages' iOS recipe (2026-11-19).** There is no second system: `.staff-page` on the shell root takes the `.client-page` tokens (lit grey ground with aura, white/graphite cards, `--c-rim`, `--c-depth`, glass, glossy ink capsule). Staff-only rules live in the `globals.css` block "Staff app (premium)": a frosted-glass sidebar (`.staff-rail`) and phone tab bar (`.staff-tabbar`), the active rail row as a raised capsule (`.rail-on`), every `.card-depth` card with the `.c-card` finish, `btn-primary` / `btn-ghost` as the glossy ink and raised white capsules, and `.seg` / `.seg-thumb` as the iOS segmented control. In dark, `.staff-page` steps `--data` to 78% and `--data-soft` to 60% so the data stays readable on the lighter cards. Charts draw each bar inside a capsule track (`--s-seg-track`) that clips it, with the counts in a row above (week chart and both drill-down sheets). **Still open:** Settings' rows and Today's list sit straight on the ground; by this recipe they belong in one `.c-card` each (grouped list, inset separators). Where the older rules below say "flat" or "hairline rows on `--paper`", the iOS recipe wins in the staff app.
 
+**Simplified flow (decided 2026-11-26, not built yet).** The PRD section "Simplified flow" has the full list (R1–R41). It changes **layouts and colors only**; the iOS recipe above, the fonts, the shapes and the motion rules all stay. What it changes for design:
+- **Per-Shop accent color.** Each Shop picks one of **8 preset accents** (barber red as the default, royal blue, gold, emerald, and four more). There is no free color picker. Every preset must pass contrast in both light and dark on the `.client-page` ground. On the Client pages the accent replaces the ink capsule as the color of the primary buttons, the chosen day and time, and highlights. Neon glows, flag gradients and multi-color tiles from the mockups are **not** adopted. The Live Signal Rule still holds in the staff app: there, red stays for live and status signals.
+- **Client home `/b/<shopSlug>`:** one scroll with no bottom bar. In order:
+  1. a cover photo hero with the logo, tagline and main button
+  2. a row of Barber cards (photo, nickname, specialties, real availability, a "Book with <name>" button)
+  3. a grid of haircut cards (photo or a name-only tile)
+  4. an Offers strip
+  5. a footer with address, phone, email and social icons
+- **Booking:** one scrolling screen (Barber → haircut → 14-day row → free-time grid → summary → note → name and phone) with a sticky primary button. The 4-step `c-pager` is retired.
+- **Owner shell:** five tabs, **Home · Bookings · Clients · Services · Profile**, replacing Today · Dashboard · Shop · Settings. Five labels must fit a 360px tab bar. Services has a Haircuts | Offers segmented control (`.seg`).
+- **Landing:** the hero phone (`hero-phone.tsx`) is retired in favour of a real screenshot of `demo-shop`'s Client page. "Navigation per role" below describes the current build until step 4 ships.
+
 Restyle vs rebuild (history): `/b`, `/m` and `/login` were **restyled** (their logic and e2e tests kept); `/app/day` was **rebuilt** inside the new shell (its server actions kept).
 
 **Scene.** A Barber glances at a phone between cuts, under bright shop lights, clippers in one hand. A Client books on a small phone on the train or at the counter. An Owner checks the week on a phone at the chair or on a laptop at home at night. That is why the app is light by default, follows the phone, and keeps the landing's dark as the night option.
