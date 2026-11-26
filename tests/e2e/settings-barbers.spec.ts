@@ -214,10 +214,10 @@ test("a Barber with a Booking tomorrow can't be deleted until it's cancelled", a
   await noSideways(page);
 
   // Cancel it with the Day view's confirm, then the delete goes through.
-  await item.getByRole("button", { name: /^Cancel Ana Ruiz/ }).click();
-  const cancel = page.getByRole("dialog", { name: "Cancel this booking?" });
+  await item.getByRole("button", { name: /^Delete Ana Ruiz/ }).click();
+  const cancel = page.getByRole("dialog", { name: "Delete this booking?" });
   await expect(cancel).toContainText("nothing to refund");
-  await cancel.getByRole("button", { name: "Cancel booking" }).click();
+  await cancel.getByRole("button", { name: "Delete booking" }).click();
   const again = page.getByRole("dialog", { name: "Delete Marco?" });
   await expect(again).toContainText("No upcoming Bookings left.");
   await again.getByRole("button", { name: "Delete", exact: true }).click();

@@ -61,6 +61,25 @@ export async function moveAsStaffAction(bookingId: string, newStartsAt: string):
   return run((userId) => bookingEngine().rescheduleBooking({ actor: { kind: "staff", userId }, bookingId, newStartsAt: when, now: new Date() }));
 }
 
+const EditPatch = z
+  .object({
+    serviceId: Id.optional(),
+    barberId: Id.optional(),
+    clientName: z.string().max(200).optional(),
+    clientPhone: z.string().max(40).optional(),
+  })
+  .strict();
+
+/** Edit a Booking's Service, Barber, or Client name and phone (the time stays; use move for that). */
+export async function editBookingAction(
+  bookingId: string,
+  patch: { serviceId?: string; barberId?: string; clientName?: string; clientPhone?: string },
+): Promise<StaffResult> {
+  const parsed = EditPatch.safeParse(patch);
+  if (!Id.safeParse(bookingId).success || !parsed.success) return { ok: false, code: "INVALID_INPUT" };
+  return run((userId) => bookingEngine().editBookingAsStaff({ userId, bookingId, ...parsed.data, now: new Date() }));
+}
+
 export async function walkInAction(shopId: string, barberId: string, serviceId: string): Promise<StaffResult> {
   if (![shopId, barberId, serviceId].every((v) => Id.safeParse(v).success)) return { ok: false, code: "INVALID_INPUT" };
   return run((userId) => bookingEngine().logWalkIn({ userId, shopId, barberId, serviceId, now: new Date() }));

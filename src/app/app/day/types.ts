@@ -25,4 +25,4 @@ export type DayRow = {
   isNew: boolean;
 };
 
-export type DayBarber = { id: string; name: string; services: { id: string; name: string }[] };
+export type DayBarber = { id: string; name: string; services: { id: string; name: string; durationMin: number; price: string }[] };

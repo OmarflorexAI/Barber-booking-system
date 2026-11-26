@@ -102,9 +102,19 @@ async function Day({ searchParams }: { searchParams: Promise<Record<string, stri
           .returns<BookingRecord[]>(),
         supabase
           .from("barber_services")
-          .select("barber_id, service_id, services(name_en, name_es, active, sort_order)")
+          .select("barber_id, service_id, price_cents, duration_override_min, special_price_cents, special_ends_at, services(name_en, name_es, active, sort_order, duration_min)")
           .in("barber_id", ids)
-          .returns<{ barber_id: string; service_id: string; services: { name_en: string; name_es: string; active: boolean; sort_order: number } | null }[]>(),
+          .returns<
+            {
+              barber_id: string;
+              service_id: string;
+              price_cents: number;
+              duration_override_min: number | null;
+              special_price_cents: number | null;
+              special_ends_at: string | null;
+              services: { name_en: string; name_es: string; active: boolean; sort_order: number; duration_min: number } | null;
+            }[]
+          >(),
       ])
     : [{ data: [] as BookingRecord[], error: null }, { data: [] }];
 
@@ -143,7 +153,15 @@ async function Day({ searchParams }: { searchParams: Promise<Record<string, stri
     services: (offers ?? [])
       .filter((o) => o.barber_id === b.id && o.services?.active)
       .sort((x, y) => (x.services!.sort_order - y.services!.sort_order) || name(x.services).localeCompare(name(y.services)))
-      .map((o) => ({ id: o.service_id, name: name(o.services) })),
+      .map((o) => {
+        const special = o.special_price_cents !== null && o.special_ends_at !== null && new Date(o.special_ends_at).getTime() > now;
+        return {
+          id: o.service_id,
+          name: name(o.services),
+          durationMin: o.duration_override_min ?? o.services!.duration_min,
+          price: formatMoney(special ? o.special_price_cents! : o.price_cents),
+        };
+      }),
   }));
 
   const href = (day: string, barber: string | null = filter) => {

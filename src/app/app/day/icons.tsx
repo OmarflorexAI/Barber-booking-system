@@ -35,3 +35,4 @@ export const ShareIcon = (p: P) => (
   </Svg>
 );
 export const ArrowLeftIcon = (p: P) => <Svg {...p}><path d="M19 12H5M11 6l-6 6 6 6" /></Svg>;
+export const PencilIcon = (p: P) => <Svg {...p}><path d="M4.5 19.5l1-4L16 5l3 3-10.5 10.5-4 1zM14 7l3 3" /></Svg>;

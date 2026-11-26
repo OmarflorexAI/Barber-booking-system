@@ -670,6 +670,164 @@ export function createBookingEngine(sql: Sql, opts: { manageLinkSecret: string }
     }
   }
 
+  /**
+   * Staff edit a Booking's details from the calendar: its Service, its Barber, and the
+   * Client's name and phone. The time stays put (moving it is `rescheduleBooking`).
+   * Only a confirmed Booking (or a Walk-in that was not removed) from today on can be
+   * edited. A Walk-in has no Client, so only its Service and Barber change.
+   */
+  async function editBookingAsStaff(args: {
+    userId: string;
+    bookingId: string;
+    serviceId?: string;
+    barberId?: string;
+    clientName?: string;
+    clientPhone?: string;
+    now: Date;
+  }): Promise<BookingSummary> {
+    const { userId, bookingId, now } = args;
+    let name: string | undefined;
+    if (args.clientName !== undefined) {
+      name = args.clientName.trim().replace(/\s+/g, " ");
+      if (name.length < 1 || name.length > 80) throw invalid("Please enter your name.");
+    }
+    let phone: string | undefined;
+    if (args.clientPhone !== undefined) {
+      phone = normalizePhone(args.clientPhone) ?? undefined;
+      if (!phone) throw invalid("Please enter a valid phone number.");
+    }
+
+    try {
+      const row = await sql.begin(async (tx) => {
+        const [b] = await tx<(BookingRow & ShopFields)[]>`
+          select b.*, s.cancel_cutoff_minutes, (s.sms_enabled and s.plan = 'pro') as sms_enabled, s.timezone,
+                 c.sms_opt_out, c.phone_e164, c.email as client_email
+          from public.bookings b
+          join public.shops s on s.id = b.shop_id
+          left join public.clients c on c.id = b.client_id
+          where b.id = ${bookingId}
+          for update of b
+        `;
+        if (!b) throw notFound("Booking");
+        const role = await authorizeForBarber(tx, userId, b.shop_id, b.barber_id);
+        const by = role.owner ? "owner" : "barber";
+
+        const isWalkIn = b.kind === "walk_in";
+        if (isWalkIn ? b.status === "cancelled" : b.status !== "confirmed") {
+          throw new BookingError("BOOKING_NOT_ACTIVE", "This booking can no longer be changed.");
+        }
+        if (toLocal(b.starts_at, b.timezone).date < toLocal(now, b.timezone).date) {
+          throw new BookingError("BOOKING_NOT_ACTIVE", "This booking is in the past.");
+        }
+        if (isWalkIn && (name !== undefined || phone !== undefined)) throw invalid("A walk-in has no client details.");
+
+        const serviceId = args.serviceId ?? b.service_id;
+        const barberId = args.barberId ?? b.barber_id;
+        const serviceChanged = serviceId !== b.service_id;
+        const barberChanged = barberId !== b.barber_id;
+        // A Barber may hand a Booking only to themselves; the Owner to any Barber in the Shop.
+        if (barberChanged) await authorizeForBarber(tx, userId, b.shop_id, barberId);
+
+        // Client details first: the Client row lock comes before the calendar lock (see lockBarberCalendar).
+        // A `clients` row is one phone in one Shop and is shared by all that Client's Bookings, so:
+        // - same phone: rename that row (their other Bookings show the new name too, as when they rebook);
+        // - new phone: point this Booking at the Shop's row for that phone, creating it if none exists.
+        //   The old row is left alone: it may still hold other Bookings and their history.
+        let clientId = b.client_id;
+        if (!isWalkIn && (name !== undefined || phone !== undefined)) {
+          const [current] = await tx<{ name: string; phone_e164: string }[]>`
+            select name, phone_e164 from public.clients where id = ${b.client_id} for update
+          `;
+          if (!current) throw notFound("Client");
+          if (phone === undefined || phone === current.phone_e164) {
+            if (name !== undefined && name !== current.name) {
+              await tx`update public.clients set name = ${name} where id = ${b.client_id}`;
+            }
+          } else {
+            const [client] = await tx<{ id: string }[]>`
+              insert into public.clients (shop_id, name, phone_e164) values (${b.shop_id}, ${name ?? current.name}, ${phone})
+              on conflict (shop_id, phone_e164) do update
+                set name = ${name !== undefined ? tx`excluded.name` : tx`public.clients.name`}
+              returning id
+            `;
+            clientId = client.id;
+          }
+        }
+
+        let endsAt = b.ends_at;
+        let blockedUntil = b.blocked_until;
+        let priceCents = b.price_cents;
+        if (serviceChanged || barberChanged) {
+          const [offer] = await tx<(OfferRow & { duration_min: number; buffer_min: number })[]>`
+            select bs.price_cents, bs.duration_override_min, bs.special_price_cents, bs.special_ends_at,
+                   s.duration_min, s.buffer_min
+            from public.barber_services bs
+            join public.services s on s.id = bs.service_id and s.active
+            join public.barbers br on br.id = bs.barber_id and br.active
+            where bs.shop_id = ${b.shop_id} and bs.barber_id = ${barberId} and bs.service_id = ${serviceId}
+          `;
+          if (!offer) throw notFound("Service");
+          endsAt = new Date(b.starts_at.getTime() + (offer.duration_override_min ?? offer.duration_min) * MINUTE);
+          blockedUntil = new Date(endsAt.getTime() + offer.buffer_min * MINUTE);
+          // A Booking paid online keeps the price it was paid at (refunds are always that amount).
+          if (b.payment_status === "unpaid") priceCents = effectivePrice(offer, now).priceCents;
+
+          // Staff may edit outside the booking grid (like a Walk-in), but the time must be free:
+          // no other live Booking overlaps it and the Barber is not off that day.
+          // The exclusion constraint stays the final guard (mapped to SLOT_TAKEN below).
+          await lockBarberCalendar(tx, barberId);
+          const [clash] = await tx`
+            select 1 from public.bookings
+            where barber_id = ${barberId} and id <> ${b.id} and status <> 'cancelled'
+              and starts_at < ${blockedUntil} and blocked_until > ${b.starts_at}
+            limit 1
+          `;
+          const date = toLocal(b.starts_at, b.timezone).date;
+          const [off] = await tx`
+            select 1 from public.barber_time_off where barber_id = ${barberId} and day = ${date}::date
+            union all
+            select 1 from public.shop_closed_days where shop_id = ${b.shop_id} and day = ${date}::date
+            limit 1
+          `;
+          if (clash || off) throw slotTaken();
+        }
+
+        const [updated] = await tx<BookingRow[]>`
+          update public.bookings
+          set service_id = ${serviceId}, barber_id = ${barberId}, client_id = ${clientId},
+              ends_at = ${endsAt}, blocked_until = ${blockedUntil}, price_cents = ${priceCents}
+          where id = ${b.id} returning *
+        `;
+
+        // The start time is unchanged, so the reminder stays as it is. Name or phone edits send nothing.
+        // A Walk-in has no Client and its Barber already knows: nothing to send either.
+        if (!isWalkIn && (serviceChanged || barberChanged)) {
+          if (barberChanged) {
+            await writeOutbox(tx, b.shop_id, b.id, "barber_alert", { event: "cancelled", barberId: b.barber_id, by });
+            await writeOutbox(tx, b.shop_id, b.id, "barber_alert", { event: "created", barberId });
+          }
+          // The "rescheduled" text names the Service, Barber and time as they are at send time,
+          // so it reads right for this change. The "rescheduled" email says "here is the new time",
+          // which would be wrong here, so no email. The text goes to the Client as edited just now.
+          const [to] =
+            clientId === b.client_id
+              ? [{ phone_e164: b.phone_e164, sms_opt_out: b.sms_opt_out }]
+              : await tx<{ phone_e164: string; sms_opt_out: boolean }[]>`
+                  select phone_e164, sms_opt_out from public.clients where id = ${clientId}
+                `;
+          if (b.sms_enabled && to?.phone_e164 && !to.sms_opt_out) {
+            await writeOutbox(tx, b.shop_id, b.id, "sms_rescheduled", { phone: to.phone_e164 });
+          }
+        }
+        return updated;
+      });
+      return toSummary(row);
+    } catch (e) {
+      if (pgCode(e) === PG_EXCLUSION_VIOLATION) throw slotTaken();
+      throw e;
+    }
+  }
+
   /** A Client who walked in. Blocks the time like a Booking; no grid or notice rules. */
   async function logWalkIn(args: { userId: string; shopId: string; barberId: string; serviceId: string; startsAt?: Date; now: Date }) {
     const { userId, shopId, barberId, serviceId, now } = args;
@@ -887,6 +1045,7 @@ export function createBookingEngine(sql: Sql, opts: { manageLinkSecret: string }
     createBooking,
     cancelBooking,
     rescheduleBooking,
+    editBookingAsStaff,
     logWalkIn,
     setAttendance,
     undoAttendance,

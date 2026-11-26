@@ -109,6 +109,7 @@ test.beforeAll(async () => {
   await booking("maria", { barber: ids.dre, client: "Maria Lopez", at: at(40), fresh: true });
   await booking("kevin", { barber: ids.dre, client: "Kevin Diaz", at: at(100), paid: true });
   await booking("ana", { barber: ids.dre, client: "Ana Ruiz", at: at(160) });
+  await booking("edit", { barber: ids.dre, client: "Edie Torres", at: at(280) });
   await booking("jay", { barber: ids.dre, client: "Jay Park", at: at(220), status: "pending_payment", paid: false });
   await booking("tom", { barber: ids.carlos, client: "Tom Rivera", at: at(60) });
   await booking("ben", { barber: ids.luis, client: "Ben Ortiz", at: at(30) });
@@ -196,7 +197,7 @@ test("mark a Booking arrived from its sheet", async ({ page }) => {
   await expect(sheet.getByRole("link", { name: /Call \(347\)/ })).toHaveAttribute("href", /^tel:\+1347/);
   await sheet.getByRole("button", { name: "Arrived" }).click();
   await expect(sheet.getByRole("button", { name: "Arrived" })).toHaveAttribute("aria-pressed", "true");
-  await expect(sheet.getByText("Arrived and no-show bookings can't be moved or cancelled.")).toBeVisible();
+  await expect(sheet.getByText("Arrived and no-show bookings can't be edited, moved or deleted.")).toBeVisible();
   const [b] = await sql<{ status: string }[]>`select status from public.bookings where id = ${bookingIds.maria}`;
   expect(b.status).toBe("arrived");
   await page.keyboard.press("Escape");
@@ -236,20 +237,41 @@ test("move a Booking to another time", async ({ page }) => {
   await expect(row(page, "Kevin Diaz")).toHaveCount(0);
 });
 
+test("edit a Booking's service and client name", async ({ page }) => {
+  await openDre(page);
+  await row(page, "Edie Torres").click();
+  const sheet = page.getByRole("dialog");
+  await sheet.getByRole("button", { name: "Edit" }).click();
+  await expect(sheet.getByRole("heading", { name: "Edit booking" })).toBeVisible();
+  await expect(sheet.getByText("If the service or barber changes, the client gets a text.")).toBeVisible();
+  const save = sheet.getByRole("button", { name: "Save changes" });
+  await expect(save).toBeDisabled();
+  await sheet.getByLabel("Client name").fill("Edie Torres-Diaz");
+  await sheet.getByText("Beard trim").click();
+  await save.click();
+  await expect(page.getByText("Booking updated.")).toBeVisible();
+  await expect
+    .poll(async () => (await sql`
+      select 1 from public.bookings b join public.clients c on c.id = b.client_id
+      where b.id = ${bookingIds.edit} and b.service_id = ${ids.beard} and c.name = 'Edie Torres-Diaz'`).length)
+    .toBe(1);
+  await expect(row(page, "Edie Torres-Diaz")).toContainText("Beard trim");
+});
+
 test("cancel asks first and says what the Client is told", async ({ page }) => {
   await openDre(page);
   await row(page, "Ana Ruiz").click();
   const sheet = page.getByRole("dialog");
-  await sheet.getByRole("button", { name: "Cancel booking" }).click();
-  await expect(sheet.getByRole("heading", { name: "Cancel this booking?" })).toBeVisible();
+  await sheet.getByRole("button", { name: "Delete booking" }).click();
+  await expect(sheet.getByRole("heading", { name: "Delete this booking?" })).toBeVisible();
   await expect(sheet.getByText("The client is told it's cancelled.")).toBeVisible();
   await expect(sheet.getByText("They haven't paid, so there's nothing to refund.")).toBeVisible();
   // "Keep it" goes back and changes nothing.
   await sheet.getByRole("button", { name: "Keep it" }).click();
   await expect(sheet.getByRole("button", { name: "Move" })).toBeVisible();
-  await sheet.getByRole("button", { name: "Cancel booking" }).click();
-  await sheet.getByRole("button", { name: "Cancel booking" }).click();
-  await expect(page.getByText("Booking cancelled.")).toBeVisible();
+  await sheet.getByRole("button", { name: "Delete booking" }).click();
+  await sheet.getByRole("button", { name: "Delete booking" }).click();
+  await expect(page.getByText("Booking deleted.")).toBeVisible();
   await expect(row(page, "Ana Ruiz")).toHaveCount(0);
   const [b] = await sql<{ status: string; cancelled_by: string }[]>`select status, cancelled_by from public.bookings where id = ${bookingIds.ana}`;
   expect(b).toEqual({ status: "cancelled", cancelled_by: "owner" });

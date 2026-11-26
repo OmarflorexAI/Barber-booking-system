@@ -8,6 +8,7 @@ import { SlotPicker, type Slot } from "@/components/slot-picker";
 import { dictionaries, formatTime, type Locale } from "@/lib/i18n/dictionaries";
 import {
   cancelAsStaffAction,
+  editBookingAction,
   moveAsStaffAction,
   removeWalkInAction,
   setAttendanceAction,
@@ -15,7 +16,8 @@ import {
   walkInAction,
   type StaffResult,
 } from "./actions";
-import { ArrowLeftIcon, CheckIcon, ClockIcon, CloseIcon, PhoneIcon, PlusIcon, ShareIcon, UserOffIcon } from "./icons";
+import { EditForm } from "./edit-form";
+import { ArrowLeftIcon, CheckIcon, ClockIcon, CloseIcon, PencilIcon, PhoneIcon, PlusIcon, ShareIcon, UserOffIcon } from "./icons";
 import type { DayBarber, DayRow } from "./types";
 
 type Props = {
@@ -365,6 +367,7 @@ export function DayBoard(props: Props) {
         shopId={props.shopId}
         timezone={props.timezone}
         smsEnabled={props.smsEnabled}
+        barbers={barbers}
         onClose={() => setOpenId(null)}
         onDone={(msg) => {
           setOpenId(null);
@@ -429,6 +432,7 @@ function RowSheet(props: {
   shopId: string;
   timezone: string;
   smsEnabled: boolean;
+  barbers: DayBarber[];
   onClose: () => void;
   onDone: (message: string) => void;
 }) {
@@ -436,7 +440,7 @@ function RowSheet(props: {
   const t = dictionaries[locale];
   const d = t.day;
   const router = useRouter();
-  const [mode, setMode] = useState<"actions" | "move" | "cancel" | "remove">("actions");
+  const [mode, setMode] = useState<"actions" | "edit" | "move" | "cancel" | "remove">("actions");
   const [error, setError] = useState<string | null>(null);
   const [slot, setSlot] = useState<Slot | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -459,6 +463,8 @@ function RowSheet(props: {
 
   const told = props.smsEnabled ? null : d.textsOff;
   const locked = row && (row.kind === "walk_in" ? d.lockedWalkIn : row.status !== "confirmed" ? d.lockedDone : null);
+  // A Walk-in can still change Service or Barber; a finished Booking can't change at all.
+  const editLocked = row && row.kind === "booking" && row.status !== "confirmed";
 
   const errorBox = error && (
     <Notice role="alert">
@@ -527,6 +533,10 @@ function RowSheet(props: {
                   </div>
                 )}
                 <div className={`divide-y divide-line ${row.kind === "booking" ? "border-t border-line" : ""}`}>
+                  <button type="button" className={actionRow} disabled={pending || Boolean(editLocked)} onClick={() => { setError(null); setMode("edit"); }}>
+                    <PencilIcon className="h-6 w-6" />
+                    <span className="flex-1">{d.edit}</span>
+                  </button>
                   <button type="button" className={actionRow} disabled={pending || Boolean(locked)} onClick={() => { setError(null); setMode("move"); }}>
                     <ClockIcon className="h-6 w-6" />
                     <span className="flex-1">{d.move}</span>
@@ -575,6 +585,39 @@ function RowSheet(props: {
                   {d.keepWalkIn}
                 </button>
               </div>
+            </>
+          )}
+
+          {mode === "edit" && (
+            <>
+              <div className="flex items-center gap-2">
+                <BackButton label={d.back} onClick={() => { setMode("actions"); setError(null); }} />
+                <div className="flex min-w-0 flex-col">
+                  <h2 id="row-sheet-title" className="text-xl font-semibold tracking-tight">
+                    {d.editTitle}
+                  </h2>
+                  <p className="truncate text-sm text-muted">
+                    {row.kind === "walk_in" ? d.walkIn : row.client} · <span className="font-mono tabular-nums">{row.range}</span>
+                  </p>
+                </div>
+              </div>
+              <EditForm
+                row={row}
+                barbers={props.barbers}
+                locale={locale}
+                smsEnabled={props.smsEnabled}
+                pending={pending}
+                error={error && <Notice role="alert"><p>{error}</p></Notice>}
+                onSave={(patch) =>
+                  start(async () => {
+                    setError(null);
+                    const r = await editBookingAction(row.id, patch);
+                    if (r.ok) props.onDone(d.bookingUpdated);
+                    else setError(r.code === "SLOT_TAKEN" ? d.editBusy : (t.errors[r.code] ?? t.errors.UNKNOWN));
+                    router.refresh();
+                  })
+                }
+              />
             </>
           )}
 

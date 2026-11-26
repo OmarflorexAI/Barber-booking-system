@@ -311,6 +311,99 @@ describe("rescheduling", () => {
   });
 });
 
+describe("staff editing a Booking", () => {
+  it("a new Service recomputes the end, the blocked time and the price", async () => {
+    const owner = await makeUser(shop.shopId, "owner");
+    await sql`update public.services set duration_min = 45 where id = ${shop.fade}`;
+    await sql`update public.barber_services set price_cents = 4500 where barber_id = ${shop.alex} and service_id = ${shop.fade}`;
+    const { booking } = await book(shop);
+    const edited = await engine.editBookingAsStaff({ userId: owner, bookingId: booking.id, serviceId: shop.fade, now: NOW });
+    expect(edited.serviceId).toBe(shop.fade);
+    expect(edited.startsAt.toISOString()).toBe(at(TOMORROW, 10).toISOString());
+    expect(edited.endsAt.toISOString()).toBe(at(TOMORROW, 10, 45).toISOString());
+    expect(edited.priceCents).toBe(4500);
+    const [r] = await sql`select blocked_until from public.bookings where id = ${booking.id}`;
+    expect(r.blocked_until.toISOString()).toBe(at(TOMORROW, 11).toISOString());
+  });
+
+  it("a new Barber must be free at that time", async () => {
+    const owner = await makeUser(shop.shopId, "owner");
+    await book(shop, { barberId: shop.blake, startsAt: at(TOMORROW, 10) });
+    const { booking } = await book(shop, { barberId: shop.alex, startsAt: at(TOMORROW, 10) });
+    await expectCode(engine.editBookingAsStaff({ userId: owner, bookingId: booking.id, barberId: shop.blake, now: NOW }), "SLOT_TAKEN");
+    const [r] = await sql`select barber_id from public.bookings where id = ${booking.id}`;
+    expect(r.barber_id).toBe(shop.alex);
+  });
+
+  it("a Barber change alerts both Barbers and texts the Client the new details", async () => {
+    const smsShop = await makeShop({ smsEnabled: true });
+    extraShops.push(smsShop);
+    const owner = await makeUser(smsShop.shopId, "owner");
+    const { booking } = await book(smsShop);
+    const before = (await outboxTypes(booking.id)).length;
+    const edited = await engine.editBookingAsStaff({ userId: owner, bookingId: booking.id, barberId: smsShop.blake, now: NOW });
+    expect(edited.barberId).toBe(smsShop.blake);
+    const added = (await outboxTypes(booking.id)).length - before;
+    const rows = await sql<{ type: string; payload: { event?: string; barberId?: string } }[]>`
+      select type, payload from public.outbox where booking_id = ${booking.id} order by created_at desc, type limit ${added}
+    `;
+    expect(rows.map((r) => r.type).sort()).toEqual(["barber_alert", "barber_alert", "sms_rescheduled"]);
+    const alerts = rows.filter((r) => r.type === "barber_alert").map((r) => `${r.payload.event}:${r.payload.barberId}`);
+    expect(alerts.sort()).toEqual([`cancelled:${smsShop.alex}`, `created:${smsShop.blake}`].sort());
+  });
+
+  it("a Booking paid online keeps its price and payment", async () => {
+    const owner = await makeUser(shop.shopId, "owner");
+    await sql`update public.barber_services set price_cents = 4500 where service_id = ${shop.fade}`;
+    const { booking } = await book(shop);
+    await sql`update public.bookings set payment_method = 'online', payment_status = 'paid' where id = ${booking.id}`;
+    const edited = await engine.editBookingAsStaff({ userId: owner, bookingId: booking.id, serviceId: shop.fade, now: NOW });
+    expect(edited.serviceId).toBe(shop.fade);
+    expect(edited.priceCents).toBe(3000);
+    expect(edited.paymentStatus).toBe("paid");
+  });
+
+  it("phone and name edits point the Booking at the right Client and send nothing", async () => {
+    const owner = await makeUser(shop.shopId, "owner");
+    const otherPhone = uniquePhone();
+    const { booking: other } = await book(shop, { startsAt: at(TOMORROW, 15), client: { name: "Other", phone: otherPhone } });
+    const { booking } = await book(shop);
+    const sent = await outboxTypes(booking.id);
+    const clientOf = async (id: string) =>
+      (await sql<{ client_id: string; name: string; phone_e164: string }[]>`
+        select b.client_id, c.name, c.phone_e164 from public.bookings b join public.clients c on c.id = b.client_id where b.id = ${id}
+      `)[0];
+
+    // Same phone, new name: the Client row is renamed.
+    await engine.editBookingAsStaff({ userId: owner, bookingId: booking.id, clientName: "  Jo   Ann ", now: NOW });
+    expect((await clientOf(booking.id)).name).toBe("Jo Ann");
+
+    // A phone another Client already has: the Booking now belongs to that Client.
+    await engine.editBookingAsStaff({ userId: owner, bookingId: booking.id, clientPhone: otherPhone, now: NOW });
+    expect((await clientOf(booking.id)).client_id).toBe((await clientOf(other.id)).client_id);
+
+    // A new phone (typed loosely): a new Client row with the normalized number.
+    const fresh = uniquePhone();
+    await engine.editBookingAsStaff({ userId: owner, bookingId: booking.id, clientName: "Jo Ann", clientPhone: `(${fresh.slice(2, 5)}) ${fresh.slice(5, 8)}-${fresh.slice(8)}`, now: NOW });
+    const now = await clientOf(booking.id);
+    expect(now.phone_e164).toBe(fresh);
+    expect(now.name).toBe("Jo Ann");
+    expect(now.client_id).not.toBe((await clientOf(other.id)).client_id);
+
+    expect(await outboxTypes(booking.id)).toEqual(sent);
+    await expectCode(engine.editBookingAsStaff({ userId: owner, bookingId: booking.id, clientPhone: "123", now: NOW }), "INVALID_INPUT");
+  });
+
+  it("a Barber cannot edit another Barber's Booking, and nobody edits a cancelled one", async () => {
+    const blakeUser = await makeUser(shop.shopId, "barber", shop.blake);
+    const owner = await makeUser(shop.shopId, "owner");
+    const { booking } = await book(shop, { barberId: shop.alex });
+    await expectCode(engine.editBookingAsStaff({ userId: blakeUser, bookingId: booking.id, clientName: "X", now: NOW }), "FORBIDDEN");
+    await engine.cancelBooking({ actor: { kind: "staff", userId: owner }, bookingId: booking.id, now: NOW });
+    await expectCode(engine.editBookingAsStaff({ userId: owner, bookingId: booking.id, serviceId: shop.fade, now: NOW }), "BOOKING_NOT_ACTIVE");
+  });
+});
+
 describe("Walk-ins and attendance", () => {
   it("a Walk-in blocks the Barber's time for online Clients", async () => {
     const barberUser = await makeUser(shop.shopId, "barber", shop.alex);
