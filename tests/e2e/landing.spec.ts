@@ -99,12 +99,10 @@ test("an Owner leaves their number and the lead is saved", async ({ page }) => {
   expect(rows[0]).toMatchObject({ owner_name: "E2E Owner", locale: "en" });
 });
 
-test("'See a real booking page' opens the demo shop, with a way back", async ({ page }) => {
+test("the landing links to no live booking page (Clients book only from a Shop's own link or QR)", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: en.heroDemo }).first().click();
-  await expect(page).toHaveURL(/\/b\/demo-shop\?from=site$/);
-  await page.getByRole("link", { name: "Back to Barber Master" }).click();
-  await expect(page).toHaveURL(/localhost:\d+\/$/);
+  await expect(page.locator('a[href*="/b/"]')).toHaveCount(0);
+  await expect(page.getByText("Try it: tap a service")).toHaveCount(0);
 });
 
 test("the hero phone books a pretend cut", async ({ page }) => {

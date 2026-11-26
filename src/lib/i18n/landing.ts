@@ -17,12 +17,10 @@ const en = {
   heroTitle: "Stop answering the phone in the middle of a cut.",
   heroBody:
     "Clients book from your link or the QR code at the counter. Your barbers get an alert on their phone or by email. We set it all up for you, in Spanish and English, and the first month is free.",
-  heroDemo: "See a real booking page",
 
   // The interactive phone in the hero: a pretend booking at the demo shop (nothing is saved).
   heroPhone: {
     label: "Try the booking page",
-    hint: "Try it: tap a service",
     shop: "Fresh Cuts Barbershop",
     address: "1234 Grand Concourse, Bronx, NY",
     chooseService: "Choose a service",
