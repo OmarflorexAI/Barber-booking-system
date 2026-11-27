@@ -8,7 +8,7 @@ config({ path: ".env.local", quiet: true });
 
 /**
  * The Owner's Today (/app/day) on a phone: one Barber's day (the `barber` filter) with the
- * now line, marking arrived, adding a Walk-in, moving and cancelling a Booking, and every
+ * now line, the status tiles and the Earned card, marking Done (Cash · Zelle · Card), adding a Walk-in, moving and cancelling a Booking, and every
  * Barber with filter chips. Barbers never sign in (PLAN.md M6): only the Owner does. Builds a
  * throwaway Shop (random slug) and the Owner's sign-in (a magic link minted with the service
  * role), and deletes all of it afterwards.
@@ -111,6 +111,8 @@ test.beforeAll(async () => {
   await booking("ana", { barber: ids.dre, client: "Ana Ruiz", at: at(160) });
   await booking("edit", { barber: ids.dre, client: "Edie Torres", at: at(280) });
   await booking("jay", { barber: ids.dre, client: "Jay Park", at: at(220), status: "pending_payment", paid: false });
+  await booking("gone", { barber: ids.dre, client: "Gil Soto", at: at(-120) });
+  await sql`update public.bookings set status = 'cancelled', cancelled_at = now(), cancelled_by = 'client' where id = ${bookingIds.gone}`;
   await booking("tom", { barber: ids.carlos, client: "Tom Rivera", at: at(60) });
   await booking("ben", { barber: ids.luis, client: "Ben Ortiz", at: at(30) });
   seededAnchor = anchor;
@@ -165,7 +167,7 @@ const row = (page: Page, name: string) => page.locator("ol").getByRole("button",
 async function openDre(page: Page) {
   await signIn(page, emails.owner);
   await page.goto(`/app/day?barber=${ids.dre}`);
-  await expect(page.getByRole("navigation", { name: "Show bookings for" }).getByRole("link", { name: "Dre", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("navigation", { name: "Show bookings for" }).getByRole("link", { name: /^Dre \(\d+ bookings?\)$/ })).toHaveAttribute("aria-current", "page");
 }
 
 test("one Barber's day shows only theirs, the tags and the now line", async ({ page }) => {
@@ -180,7 +182,10 @@ test("one Barber's day shows only theirs, the tags and the now line", async ({ p
   await expect(list.getByText("Jay Park")).toBeVisible();
   await expect(list.getByText("Awaiting payment")).toBeVisible();
   await expect(row(page, "Jay Park")).toHaveCount(0);
-  await expect(list.getByText("Paid online").first()).toBeVisible();
+  // The payment column: "Online · Card" for paid online, "—" when nothing is recorded yet.
+  await expect(list.getByText("Online · Card").first()).toBeVisible();
+  await expect(row(page, "Ana Ruiz").getByText("No payment recorded")).toHaveCount(1);
+  await expect(row(page, "Ana Ruiz").getByText("Confirmed", { exact: true })).toBeVisible();
   await expect(page.getByTestId("now-line").first()).toBeVisible();
   await expect(page.getByRole("img", { name: "New booking" })).toHaveCount(1);
   // The old header's sign-out and Telegram button are gone from this page.
@@ -189,20 +194,81 @@ test("one Barber's day shows only theirs, the tags and the now line", async ({ p
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
 
-test("mark a Booking arrived from its sheet", async ({ page }) => {
+test("the status tiles count Dre's day and filter the list", async ({ page }) => {
   await openDre(page);
+  const tiles = page.getByRole("navigation", { name: "Show bookings that are" });
+  // 8 not cancelled (Jay is held for payment), 1 cancelled.
+  await expect(tiles.locator('[data-tile="all"]')).toHaveText(/Today\s*8/);
+  await expect(tiles.locator('[data-tile="confirmed"]')).toHaveText(/Confirmed\s*7/);
+  await expect(tiles.locator('[data-tile="pending"]')).toHaveText(/Pending\s*1/);
+  await expect(tiles.locator('[data-tile="cancelled"]')).toHaveText(/Cancelled\s*1/);
+  await expect(tiles.locator('[data-tile="all"]')).toHaveAttribute("aria-current", "true");
+  await expect(page.locator("ol").getByText("Gil Soto")).toHaveCount(0);
+
+  await tiles.locator('[data-tile="pending"]').click();
+  await expect(page).toHaveURL(/show=pending/);
+  await expect(page).toHaveURL(new RegExp(`barber=${ids.dre}`));
+  await expect(tiles.locator('[data-tile="pending"]')).toHaveAttribute("aria-current", "true");
+  await expect(page.locator("ol").getByText("Jay Park")).toBeVisible();
+  await expect(page.locator("ol").getByText("Maria Lopez")).toHaveCount(0);
+
+  // Cancelled rows show read-only, with a tag and no sheet; the day arrows keep the tile.
+  await tiles.locator('[data-tile="cancelled"]').click();
+  await expect(page).toHaveURL(/show=cancelled/);
+  await expect(page.locator("ol").getByText("Gil Soto")).toBeVisible();
+  await expect(page.locator("ol").getByText("Cancelled")).toBeVisible();
+  await expect(row(page, "Gil Soto")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Next day" })).toHaveAttribute("href", /show=cancelled/);
+  await page.setViewportSize({ width: 360, height: 740 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});
+
+test("marking Done asks Cash, Zelle or Card, and Earned counts it under Cash", async ({ page }) => {
+  await openDre(page);
+  const earned = page.getByTestId("earned");
+  await expect(earned.getByRole("heading", { name: "Day summary" })).toBeVisible();
+  await expect(earned.getByText("Earned today")).toBeVisible();
+  await expect(earned.getByTestId("earned-cash")).toContainText("$0");
+  await expect(earned.getByTestId("earned-card")).toContainText("$70"); // Luz and Kevin paid online
+  await expect(earned.getByText("1 done without a payment method. Open it to add one.")).toBeVisible(); // the Walk-in
+  await expect(earned.getByRole("link", { name: "Reports" })).toHaveAttribute("href", "/app/dashboard");
+
   await row(page, "Maria Lopez").click();
-  const sheet = page.getByRole("dialog", { name: "Maria Lopez" });
-  await expect(sheet).toBeVisible();
+  const sheet = page.locator("dialog[open]");
+  await expect(sheet.getByRole("heading", { name: "Maria Lopez" })).toBeVisible();
   await expect(sheet.getByRole("link", { name: /Call \(347\)/ })).toHaveAttribute("href", /^tel:\+1347/);
-  await sheet.getByRole("button", { name: "Arrived" }).click();
-  await expect(sheet.getByRole("button", { name: "Arrived" })).toHaveAttribute("aria-pressed", "true");
-  await expect(sheet.getByText("Arrived and no-show bookings can't be edited, moved or deleted.")).toBeVisible();
-  const [b] = await sql<{ status: string }[]>`select status from public.bookings where id = ${bookingIds.maria}`;
-  expect(b.status).toBe("arrived");
+  await sheet.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(sheet.getByRole("heading", { name: "How did they pay?" })).toBeVisible();
+  const methods = sheet.getByRole("group", { name: "Payment method" });
+  for (const name of ["Cash", "Zelle", "Card"]) await expect(methods.getByRole("button", { name, exact: true })).toBeVisible();
+  await methods.getByRole("button", { name: "Cash", exact: true }).click();
+  await expect(sheet.getByRole("button", { name: "Done · Cash" })).toHaveAttribute("aria-pressed", "true");
+  await expect(sheet.getByText("Done and no-show bookings can't be edited, moved or deleted.")).toBeVisible();
+  const [b] = await sql<{ status: string; paid_with: string }[]>`select status, paid_with from public.bookings where id = ${bookingIds.maria}`;
+  expect(b).toEqual({ status: "arrived", paid_with: "cash" });
   await page.keyboard.press("Escape");
-  await expect(sheet).toBeHidden();
-  await expect(row(page, "Maria Lopez").getByText("Arrived")).toBeVisible();
+  await expect(sheet).toHaveCount(0);
+  await expect(row(page, "Maria Lopez").getByText("Done", { exact: true })).toBeVisible();
+  await expect(row(page, "Maria Lopez").getByText("Cash", { exact: true })).toBeVisible();
+  await expect(earned.getByTestId("earned-cash")).toContainText("$35");
+  await expect(earned.getByTestId("earned-total")).toHaveText("$105");
+
+  // A paid-online Booking is Card already: no choice, and no "Add payment".
+  await row(page, "Luz Mejia").click();
+  await expect(sheet.getByRole("button", { name: "Paid online · Card" })).toHaveAttribute("aria-pressed", "true");
+  await expect(sheet.getByRole("button", { name: "Add payment" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+
+  // The Walk-in gets "Add payment".
+  await page.locator(`ol [data-row="${bookingIds.walkin}"] button`).click();
+  await sheet.getByRole("button", { name: "Add payment" }).click();
+  await sheet.getByRole("group", { name: "Payment method" }).getByRole("button", { name: "Zelle", exact: true }).click();
+  await expect(sheet.getByRole("button", { name: /Change payment/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  await expect(earned.getByTestId("earned-zelle")).toContainText("$35");
+  await expect(earned.getByText(/done without a payment method/)).toHaveCount(0);
 });
 
 test("add a walk-in from the big button", async ({ page }) => {
@@ -283,10 +349,11 @@ test("undo a mistaken arrived, and remove a walk-in logged by mistake", async ({
   await openDre(page);
   await row(page, "Rafa Gomez").click();
   const sheet = page.getByRole("dialog", { name: "Rafa Gomez" });
-  await sheet.getByRole("button", { name: "Arrived" }).click();
-  await expect(sheet.getByRole("button", { name: "Arrived" })).toHaveAttribute("aria-pressed", "true");
+  await sheet.getByRole("button", { name: "Done", exact: true }).click();
+  await page.locator("dialog[open]").getByRole("button", { name: "Card", exact: true }).click();
+  await expect(sheet.getByRole("button", { name: "Done · Card" })).toHaveAttribute("aria-pressed", "true");
   await sheet.getByRole("button", { name: "Undo" }).click();
-  await expect(sheet.getByRole("button", { name: "Arrived" })).toHaveAttribute("aria-pressed", "false");
+  await expect(sheet.getByRole("button", { name: "Done", exact: true })).toHaveAttribute("aria-pressed", "false");
   await expect(sheet.getByRole("button", { name: "Undo" })).toHaveCount(0);
   await expect(sheet.getByRole("button", { name: "Move" })).toBeEnabled();
   const [b] = await sql<{ status: string }[]>`select status from public.bookings where id = ${bookingIds.past}`;
@@ -310,12 +377,16 @@ test("the Owner's Today lists every Barber and filters by chip", async ({ page }
   await signIn(page, emails.owner);
   await expect(page.getByRole("heading", { name: "Today", exact: true })).toBeVisible();
   const chips = page.getByRole("navigation", { name: "Show bookings for" });
-  for (const name of ["All", "Carlos", "Dre", "Luis"]) await expect(chips.getByRole("link", { name, exact: true })).toBeVisible();
+  await expect(chips.getByRole("link", { name: "All", exact: true })).toBeVisible();
+  // Each Barber's chip says how many bookings they have today (cancelled ones left out).
+  await expect(chips.getByRole("link", { name: "Carlos (1 booking)", exact: true })).toBeVisible();
+  await expect(chips.getByRole("link", { name: /^Dre \(\d+ bookings\)$/ })).toBeVisible();
+  await expect(chips.getByRole("link", { name: "Luis (1 booking)", exact: true })).toBeVisible();
   for (const name of ["Tom Rivera", "Ben Ortiz", "Rafa Gomez"]) await expect(row(page, name)).toBeVisible();
   // With "All", each row names its Barber.
   await expect(row(page, "Ben Ortiz").getByText("Luis")).toBeVisible();
 
-  await chips.getByRole("link", { name: "Luis", exact: true }).click();
+  await chips.getByRole("link", { name: /^Luis / }).click();
   await expect(page).toHaveURL(new RegExp(`barber=${ids.luis}`));
   await expect(row(page, "Ben Ortiz")).toBeVisible();
   await expect(row(page, "Tom Rivera")).toHaveCount(0);
@@ -323,5 +394,5 @@ test("the Owner's Today lists every Barber and filters by chip", async ({ page }
 
   // The Owner can act for any Barber: open Luis's Booking.
   await row(page, "Ben Ortiz").click();
-  await expect(page.getByRole("dialog", { name: "Ben Ortiz" }).getByRole("button", { name: "Arrived" })).toBeEnabled();
+  await expect(page.getByRole("dialog", { name: "Ben Ortiz" }).getByRole("button", { name: "Done", exact: true })).toBeEnabled();
 });

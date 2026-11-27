@@ -1,9 +1,10 @@
+import Image from "next/image";
 import Link from "next/link";
 import type { BookingEngine } from "@/server/booking-engine";
 import { addDays, toLocal } from "@/server/booking-engine/time";
 import { PhoneIcon } from "@/components/client-shell";
 import { dictionaries, formatMoney, formatTime, type Dictionary, type Locale } from "@/lib/i18n/dictionaries";
-import { formatPhone } from "@/lib/phone";
+import { ShopFooter } from "./shop-footer";
 
 type Catalog = NonNullable<Awaited<ReturnType<BookingEngine["getShopCatalog"]>>>;
 type Shop = Catalog["shop"];
@@ -15,11 +16,15 @@ const intl = (l: Locale) => (l === "es" ? "es-US" : "en-US");
 const stagger = (i: number) => ({ "--i": i }) as React.CSSProperties;
 
 /**
- * The Client home, /b/<shopSlug> (PRD "Simplified flow", R4 to R7, R17): one scroll, no bottom
- * bar. The Shop's front with the one primary button (booking with any free Barber), the
- * Barbers with their real next free time, the haircuts, then where to find the Shop. A server
- * component: no client JS beyond the shell's nav. Only the front enters (.c-in, once); the
- * rest is still. Photos below the fold load lazily.
+ * The Client home, /b/<shopSlug> (PRD "Simplified flow", R4 to R7, R17), shaped like the
+ * reference mockup (DESIGN.md, reversed 2026-11-27): one scroll, no bottom bar. A dark photo
+ * hero with the Shop's name centered, the one primary button and a glass strip of the four
+ * booking steps; then the Barbers as tall photo cards with their real next free time, the
+ * haircuts as photo tiles, and a footer with where to find the Shop. A server component: no
+ * client JS beyond the shell's nav. Only the hero enters (.c-in, once); the rest is still.
+ *
+ * Images: Storage URLs, already sized on upload (<= 1600 px). next.config has no remotePatterns
+ * for Storage, so they go through next/image unoptimized (lazy loading, sizes, no optimizer).
  */
 export function ClientHome({ catalog, locale, now }: { catalog: Catalog; locale: Locale; now: Date }) {
   const t = dictionaries[locale];
@@ -29,10 +34,10 @@ export function ClientHome({ catalog, locale, now }: { catalog: Catalog; locale:
 
   return (
     <div className="flex flex-col pb-4">
-      <Front shop={shop} t={t} locale={locale} bookHref={takingBookings ? `${bookHref}?barber=any` : null} />
+      <Hero shop={shop} t={t} locale={locale} bookHref={takingBookings ? `${bookHref}?barber=any` : null} />
 
       {!takingBookings && (
-        <div className="c-card mt-2 flex flex-col items-start gap-4 p-5">
+        <div className="c-card mt-8 flex flex-col items-start gap-4 p-5">
           <p>{t.errors.SHOP_UNAVAILABLE}</p>
           {shop.phone && (
             <a href={telHref(shop.phone)} className={`c-btn c-btn-primary press ${focusRing}`}>
@@ -44,15 +49,16 @@ export function ClientHome({ catalog, locale, now }: { catalog: Catalog; locale:
       )}
 
       {takingBookings && (
-        <>
+        <div className="c-home-wide">
           <section aria-labelledby="home-barbers" className="pt-10">
-            <h2 id="home-barbers" className="c-h2">
+            <h2 id="home-barbers" className="c-home-h2">
               {t.home.barbersTitle}
             </h2>
-            {/* A row that scrolls inside itself (the page never scrolls sideways), edge to edge. */}
-            <ul className="c-home-row -mx-4 mt-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pt-1 pb-10 lg:mx-0 lg:px-0">
+            {/* Phones: a row that scrolls inside itself (the page never scrolls sideways), edge to
+                edge. Desktop: up to three across, centered. */}
+            <ul className="c-home-row c-home-barbers -mx-4 mt-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pt-1 pb-8 lg:mx-0 lg:overflow-visible lg:px-0">
               {barbers.map((b) => (
-                <li key={b.id} className={`flex snap-start ${barbers.length === 1 ? "w-full" : "w-[17rem] shrink-0"}`}>
+                <li key={b.id} className={`flex snap-start ${barbers.length === 1 ? "w-full" : "w-[15.5rem] shrink-0"} lg:w-auto`}>
                   <BarberCard barber={b} t={t} locale={locale} now={now} tz={shop.timezone} href={`${bookHref}?barber=${b.id}`} />
                 </li>
               ))}
@@ -60,131 +66,153 @@ export function ClientHome({ catalog, locale, now }: { catalog: Catalog; locale:
           </section>
 
           <section aria-labelledby="home-haircuts" className="pt-2">
-            <h2 id="home-haircuts" className="c-h2">
+            <h2 id="home-haircuts" className="c-home-h2">
               {t.home.haircutsTitle}
             </h2>
-            <ul className="mt-4 grid grid-cols-2 gap-3">
+            <ul className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
               {services.map((s) => (
                 <li key={s.id} className="flex">
-                  <HaircutCard service={s} t={t} locale={locale} href={`${bookHref}?service=${s.id}`} />
+                  <HaircutTile service={s} t={t} locale={locale} href={`${bookHref}?service=${s.id}`} />
                 </li>
               ))}
             </ul>
           </section>
-        </>
+        </div>
       )}
 
-      <Contact shop={shop} t={t} locale={locale} />
+      <ShopFooter shop={shop} t={t} locale={locale} />
     </div>
   );
 }
 
-/** Cover (full-bleed, under the glass bar), logo, name, tagline and the one primary button. */
-function Front({ shop, t, locale, bookHref }: { shop: Shop; t: Dictionary; locale: Locale; bookHref: string | null }) {
+/** Full-bleed dark hero (under the glass bar): cover photo or a textured dark ground, logo, name, tagline, the one primary button, the four steps. */
+function Hero({ shop, t, locale, bookHref }: { shop: Shop; t: Dictionary; locale: Locale; bookHref: string | null }) {
   const tagline = (locale === "es" ? shop.taglineEs : shop.taglineEn).trim() || t.home.taglineDefault;
   return (
-    <div className="flex flex-col">
-      {shop.coverUrl ? (
-        <>
-          <div className="c-photo relative mx-[calc(50%-50vw)] -mt-(--cbar-h) h-[clamp(15rem,60vw,26rem)] lg:h-[clamp(15rem,22vw,20rem)]">
-            {/* Above the fold: fetched first; the fixed height keeps the layout still. */}
-            {/* eslint-disable-next-line @next/next/no-img-element -- Storage URLs, already sized on upload (<= 1600 px) */}
-            <img src={shop.coverUrl} alt="" width={1600} height={800} fetchPriority="high" decoding="async" className="c-in-photo absolute inset-0 h-full w-full object-cover" />
-            <div aria-hidden="true" className="absolute inset-x-0 top-0 h-28 bg-linear-to-b from-black/35 to-transparent" />
-            <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-px bg-black/10" />
-          </div>
-          <div className="c-in relative z-10 -mt-11 flex" style={stagger(1)}>
-            <Logo shop={shop} alt={t.shopLogo(shop.name)} size="size-22 text-2xl" />
-          </div>
-        </>
-      ) : (
-        <div className="c-in pt-8" style={stagger(1)}>
-          <Logo shop={shop} alt={t.shopLogo(shop.name)} size="size-16 text-xl" />
-        </div>
+    <div className={`c-home-hero relative mx-[calc(50%-50vw)] -mt-(--cbar-h) overflow-hidden ${shop.coverUrl ? "" : "c-home-hero-plain"}`}>
+      {shop.coverUrl && (
+        // Above the fold: fetched first.
+        <Image src={shop.coverUrl} alt="" fill unoptimized sizes="100vw" loading="eager" fetchPriority="high" className="c-in-photo object-cover" />
       )}
-      <h1 className="c-in mt-4 text-[1.875rem] leading-[1.08] font-semibold tracking-[-0.03em] text-balance" style={stagger(2)}>
-        {shop.name}
-      </h1>
-      <p className="c-in mt-2 max-w-[40ch] text-[1.0625rem] leading-snug text-pretty text-muted" style={stagger(3)}>
-        {tagline}
-      </p>
-      {bookHref && (
-        <div className="c-in mt-6 flex flex-col items-stretch gap-2.5" style={stagger(4)}>
-          <Link href={bookHref} className={`c-btn c-btn-primary press w-full text-base! ${focusRing}`}>
-            <span className="c-btn-label">
-              {t.home.bookCta}
-              <ArrowRight />
-            </span>
-          </Link>
-          <p className="text-center text-sm text-muted">{t.home.bookCtaHint}</p>
-        </div>
-      )}
+      <div aria-hidden="true" className="c-home-hero-shade absolute inset-0" />
+      <div className="relative mx-auto flex w-full max-w-3xl flex-col items-center px-4 pt-[calc(var(--cbar-h)+1.75rem)] pb-5 text-center lg:pt-[calc(var(--cbar-h)+3rem)] lg:pb-8">
+        {shop.logoUrl && (
+          <div className="c-in" style={stagger(1)}>
+            <Logo shop={shop} alt={t.shopLogo(shop.name)} />
+          </div>
+        )}
+        <h1 className={`c-in c-home-name ${shop.logoUrl ? "mt-4" : "mt-2"}`} style={stagger(2)}>
+          {shop.name}
+        </h1>
+        <p className="c-in mt-3 max-w-[34ch] text-[1.1875rem] leading-snug font-semibold tracking-[-0.015em] text-pretty" style={stagger(3)}>
+          {tagline}
+        </p>
+        <p className="c-in c-home-hero-dim mt-1.5 text-[0.9375rem]" style={stagger(3)}>
+          {t.home.heroLine}
+        </p>
+        {bookHref && (
+          <div className="c-in mt-6 flex w-full max-w-sm flex-col items-stretch gap-2" style={stagger(4)}>
+            <Link href={bookHref} className={`c-btn c-btn-primary c-home-cta press w-full text-base! ${focusRing}`}>
+              <span className="c-btn-label">
+                <CalendarIcon />
+                {t.home.bookCta}
+                <ArrowRight />
+              </span>
+            </Link>
+            <p className="c-home-hero-dim text-sm">{t.home.bookCtaHint}</p>
+          </div>
+        )}
+        {bookHref && (
+          <ol aria-label={t.home.stepsLabel} className="c-in c-home-steps mt-7 grid w-full grid-cols-4" style={stagger(5)}>
+            {t.home.steps.map((label, i) => (
+              <li key={label} className="flex flex-col items-center gap-1.5 px-1 py-3 sm:flex-row sm:justify-center sm:gap-2.5 sm:px-3 sm:text-left">
+                <StepIcon step={i} />
+                <span className="text-[0.75rem] leading-tight font-medium text-balance sm:text-[0.8125rem]">{label}</span>
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
     </div>
   );
 }
 
 function BarberCard({ barber, t, locale, now, tz, href }: { barber: Barber; t: Dictionary; locale: Locale; now: Date; tz: string; href: string }) {
   const free = availability(barber.nextFreeAt, now, tz, locale, t);
+  const specialties = barber.specialties.slice(0, 4);
   return (
-    <article className="c-card flex w-full flex-col gap-4 p-4">
-      <div className="flex items-center gap-3.5">
+    <article className="c-card c-home-barber flex w-full flex-col overflow-hidden">
+      <div className="c-photo relative aspect-[5/4] rounded-none!">
         {barber.photoUrl ? (
-          <span className="c-photo size-16 shrink-0 rounded-full">
-            {/* eslint-disable-next-line @next/next/no-img-element -- Storage URLs, already sized on upload */}
-            <img src={barber.photoUrl} alt="" width={128} height={128} loading="lazy" decoding="async" className="h-full w-full rounded-full object-cover" />
-          </span>
+          <Image src={barber.photoUrl} alt="" fill unoptimized sizes="(min-width: 1024px) 20rem, 15.5rem" className="object-cover" />
         ) : (
-          <span aria-hidden="true" className="c-avatar size-16 text-lg">
+          <span aria-hidden="true" className="c-home-initials absolute inset-0 grid place-items-center text-4xl font-semibold tracking-[-0.03em]">
             {initials(barber.displayName)}
           </span>
         )}
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <h3 className="truncate text-[1.0625rem] leading-tight font-semibold tracking-[-0.015em]">{barber.displayName}</h3>
-          {barber.specialties.length > 0 && <p className="line-clamp-2 text-sm leading-snug text-muted">{barber.specialties.join(" · ")}</p>}
-        </div>
       </div>
-      <p className={`flex items-center gap-2 text-sm ${free.today ? "font-medium text-ink" : "text-muted"}`}>
-        <ClockIcon />
-        {free.text}
-      </p>
-      <Link href={href} className={`c-btn c-btn-soft press mt-auto w-full ${focusRing}`}>
-        {t.bookWith(barber.displayName)}
-      </Link>
+      <div className="flex flex-1 flex-col gap-3 p-4">
+        <h3 className="text-center text-[1.1875rem] leading-tight font-semibold tracking-[-0.02em] text-balance">{barber.displayName}</h3>
+        {specialties.length > 0 && (
+          <div className="flex flex-col items-start gap-2">
+            <span className="c-home-pill">
+              <ScissorsIcon className="h-3.5 w-3.5" />
+              {t.specialties}
+            </span>
+            <ul className="c-home-list flex flex-col gap-1 text-sm leading-snug text-muted">
+              {specialties.map((s) => (
+                <li key={s}>{s}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <p className={`mt-auto flex items-center gap-2 text-sm ${free.state === "today" ? "font-medium text-ink" : "text-muted"}`}>
+          <span aria-hidden="true" className="c-home-dot" data-state={free.state} />
+          {free.text}
+        </p>
+        <Link href={href} className={`c-btn c-btn-primary press w-full min-h-12! text-[0.9375rem]! ${focusRing}`}>
+          <span className="c-btn-label">
+            <CalendarIcon />
+            {t.bookWith(barber.displayName)}
+          </span>
+        </Link>
+      </div>
     </article>
   );
 }
 
-function HaircutCard({ service: s, t, locale, href }: { service: Service; t: Dictionary; locale: Locale; href: string }) {
+/** A haircut: photo (or its name on a quiet fill) with a label bar along the bottom. The name comes first, so the link reads as the haircut. */
+function HaircutTile({ service: s, t, locale, href }: { service: Service; t: Dictionary; locale: Locale; href: string }) {
   const name = locale === "es" ? s.nameEs : s.nameEn;
-  const description = (locale === "es" ? s.descriptionEs : s.descriptionEn).trim();
   return (
-    <Link href={href} className={`c-card lift press flex w-full flex-col overflow-hidden ${focusRing}`}>
+    <Link href={href} className={`c-card c-home-cut lift press relative flex aspect-[4/5] w-full flex-col justify-end overflow-hidden ${focusRing}`}>
       {s.photoUrl ? (
-        <span className="c-photo block aspect-[4/3] rounded-none!">
-          {/* eslint-disable-next-line @next/next/no-img-element -- Storage URLs, already sized on upload */}
-          <img src={s.photoUrl} alt="" width={480} height={360} loading="lazy" decoding="async" className="h-full w-full object-cover" />
+        <span className="c-photo absolute inset-0 rounded-none!">
+          <Image src={s.photoUrl} alt="" fill unoptimized sizes="(min-width: 1024px) 15rem, (min-width: 640px) 33vw, 50vw" className="object-cover" />
         </span>
       ) : (
-        // No photo: a clean name-only tile, the name set large on a quiet fill.
-        <span className="c-home-tile flex aspect-[4/3] items-end p-3.5">
-          <span className="line-clamp-3 text-lg leading-tight font-semibold tracking-[-0.02em] text-balance">{name}</span>
+        <span aria-hidden="true" className="c-home-tile absolute inset-0" />
+      )}
+      {!s.photoUrl && (
+        <span className="relative flex flex-1 items-center justify-center p-3 text-center text-lg leading-tight font-semibold tracking-[-0.02em] text-balance">
+          <span className="line-clamp-3">{name}</span>
         </span>
       )}
-      <span className="flex flex-1 flex-col gap-1.5 p-3.5">
-        {s.photoUrl && <span className="line-clamp-2 leading-snug font-semibold">{name}</span>}
-        {description && <span className="line-clamp-2 text-sm leading-snug text-muted">{description}</span>}
-        <span className="mt-auto flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 pt-1">
-          <span className="flex items-baseline gap-1.5">
-            {s.pricesVary && <span className="text-xs text-muted">{t.from}</span>}
-            <span className="c-price">{formatMoney(s.fromPriceCents)}</span>
-            {s.specialEndsAt && (
-              <s className="text-sm text-muted tabular-nums">
-                <span className="sr-only">{t.home.regularPrice} </span>
-                {formatMoney(s.regularPriceCents)}
-              </s>
-            )}
+      <span className="c-home-cut-bar relative flex flex-col gap-0.5 px-3 py-2.5">
+        {s.photoUrl && <span className="line-clamp-2 text-[0.9375rem] leading-tight font-semibold">{name}</span>}
+        <span className="flex flex-wrap items-baseline gap-x-1.5 text-[0.8125rem] tabular-nums">
+          {s.pricesVary && <span className="c-home-cut-dim">{t.from}</span>}
+          <span className="font-semibold">{formatMoney(s.fromPriceCents)}</span>
+          {s.specialEndsAt && (
+            <s className="c-home-cut-dim">
+              <span className="sr-only">{t.home.regularPrice} </span>
+              {formatMoney(s.regularPriceCents)}
+            </s>
+          )}
+          <span className="c-home-cut-dim" aria-hidden="true">
+            ·
           </span>
-          <span className="text-sm text-muted tabular-nums">
+          <span className="c-home-cut-dim">
             {s.durationMin} {t.min}
           </span>
         </span>
@@ -193,108 +221,23 @@ function HaircutCard({ service: s, t, locale, href }: { service: Service; t: Dic
   );
 }
 
-/** Where to find the Shop: its about text, address (opens Maps), phone, email, then the social links it filled in. */
-function Contact({ shop, t, locale }: { shop: Shop; t: Dictionary; locale: Locale }) {
-  const all: [string, string | null, React.ReactElement][] = [
-    ["Instagram", shop.instagramUrl, <InstagramIcon key="i" />],
-    ["Facebook", shop.facebookUrl, <FacebookIcon key="f" />],
-    ["TikTok", shop.tiktokUrl, <TikTokIcon key="t" />],
-    ["YouTube", shop.youtubeUrl, <YouTubeIcon key="y" />],
-  ];
-  // Only the links the Owner filled in, and only real web links.
-  const socials = all.flatMap(([label, url, icon]) => (url && /^https:\/\//i.test(url) ? [{ label, url, icon }] : []));
-  const rows = !!(shop.address || shop.phone || shop.contactEmail);
-  // About (Q35): the Client's language, else the one the Owner wrote, marked with its own lang.
-  const own = (locale === "es" ? shop.aboutEs : shop.aboutEn).trim();
-  const other = (locale === "es" ? shop.aboutEn : shop.aboutEs).trim();
-  const about = own || other;
-  const aboutLang = own ? undefined : locale === "es" ? "en" : "es";
-  if (!rows && !about && socials.length === 0) return null;
-  const row = `c-row press w-full gap-3.5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink`;
-
-  return (
-    <footer aria-labelledby="home-contact" className="pt-10">
-      <h2 id="home-contact" className="c-h2">
-        {t.home.findUs}
-      </h2>
-      {about && (
-        <p lang={aboutLang} className="mt-3 max-w-[60ch] text-[0.9375rem] leading-relaxed text-pretty whitespace-pre-line text-muted">
-          {about}
-        </p>
-      )}
-      {rows && (
-        <ul className="c-card mt-4 divide-y divide-line overflow-hidden [--sep:3.25rem]">
-          {shop.address && (
-            <li>
-              <a href={`https://maps.google.com/?q=${encodeURIComponent(shop.address)}`} target="_blank" rel="noopener noreferrer" className={row}>
-                <RowIcon>
-                  <PinIcon />
-                </RowIcon>
-                <span className="min-w-0 flex-1 leading-snug">{shop.address}</span>
-                <span className="sr-only">{t.openInMaps}</span>
-                <ArrowOut />
-              </a>
-            </li>
-          )}
-          {shop.phone && (
-            <li>
-              <a href={telHref(shop.phone)} className={row}>
-                <RowIcon>
-                  <PhoneIcon />
-                </RowIcon>
-                <span className="sr-only">{t.home.callUs} </span>
-                <span className="min-w-0 flex-1 tabular-nums">{formatPhone(shop.phone)}</span>
-              </a>
-            </li>
-          )}
-          {shop.contactEmail && (
-            <li>
-              <a href={`mailto:${shop.contactEmail}`} className={row}>
-                <RowIcon>
-                  <MailIcon />
-                </RowIcon>
-                <span className="sr-only">{t.home.emailUs} </span>
-                <span className="min-w-0 flex-1 truncate">{shop.contactEmail}</span>
-              </a>
-            </li>
-          )}
-        </ul>
-      )}
-      {socials.length > 0 && (
-        <nav aria-label={t.home.social} className="mt-4">
-          <ul className="flex flex-wrap gap-2.5">
-            {socials.map(({ label, url, icon }) => (
-              <li key={label}>
-                <a href={url} target="_blank" rel="noopener noreferrer" className={`c-chip press size-12 rounded-full! p-0! ${focusRing}`}>
-                  {icon}
-                  <span className="sr-only">
-                    {label} {t.opensNewTab}
-                  </span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        </nav>
-      )}
-    </footer>
-  );
-}
+type Free = { text: string; state: "today" | "later" | "none" };
 
 /**
  * "Available today", "Next: Tomorrow 10:00 AM", "Next: Fri 9:30 AM" (within a week) or with the
  * date further out, in the Shop's time zone. Null (nothing in 14 days) says so plainly.
  */
-function availability(iso: string | null, now: Date, tz: string, locale: Locale, t: Dictionary): { text: string; today: boolean } {
-  if (!iso) return { text: t.home.noOpenings, today: false };
+function availability(iso: string | null, now: Date, tz: string, locale: Locale, t: Dictionary): Free {
+  if (!iso) return { text: t.home.noOpenings, state: "none" };
   const at = new Date(iso);
   const today = toLocal(now, tz).date;
   const day = toLocal(at, tz).date;
-  if (day === today) return { text: t.home.availableToday, today: true };
+  if (day === today) return { text: t.home.availableToday, state: "today" };
   const time = formatTime(at, tz, locale);
-  if (day === addDays(today, 1)) return { text: t.home.nextFree(`${t.home.tomorrow} ${time}`), today: false };
+  if (day === addDays(today, 1)) return { text: t.home.nextFree(`${t.home.tomorrow} ${time}`), state: "later" };
   const thisWeek = [2, 3, 4, 5, 6].some((n) => addDays(today, n) === day);
   const dayLabel = at.toLocaleDateString(intl(locale), thisWeek ? { timeZone: tz, weekday: "short" } : { timeZone: tz, weekday: "short", month: "short", day: "numeric" });
-  return { text: t.home.nextFree(`${dayLabel} ${time}`), today: false };
+  return { text: t.home.nextFree(`${dayLabel} ${time}`), state: "later" };
 }
 
 function initials(name: string) {
@@ -308,22 +251,12 @@ function initials(name: string) {
 
 const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, "")}`;
 
-function Logo({ shop, alt, size }: { shop: Shop; alt: string; size: string }) {
-  if (shop.logoUrl) {
-    return (
-      // eslint-disable-next-line @next/next/no-img-element -- Storage URLs, already sized on upload
-      <img src={shop.logoUrl} alt={alt} width={160} height={160} decoding="async" className={`${size} shrink-0 rounded-full bg-surface object-cover ring-4 ring-paper`} />
-    );
-  }
+function Logo({ shop, alt }: { shop: Shop; alt: string }) {
   return (
-    <span role="img" aria-label={alt} className={`c-card grid ${size} shrink-0 place-items-center rounded-full! font-semibold tracking-[-0.02em]`}>
-      {initials(shop.name)}
+    <span className="c-home-logo relative block size-20 overflow-hidden rounded-full lg:size-24">
+      <Image src={shop.logoUrl!} alt={alt} fill unoptimized sizes="6rem" className="object-cover" />
     </span>
   );
-}
-
-function RowIcon({ children }: { children: React.ReactNode }) {
-  return <span className="grid size-9 shrink-0 place-items-center rounded-full bg-raised text-ink">{children}</span>;
 }
 
 const svgProps = {
@@ -344,66 +277,51 @@ function ArrowRight() {
     </svg>
   );
 }
-function ArrowOut() {
+function CalendarIcon({ className = "h-[1.125rem] w-[1.125rem] shrink-0" }: { className?: string }) {
   return (
-    <svg {...svgProps} className="h-4 w-4 shrink-0 text-muted">
-      <path d="M8 16 16 8M9 8h7v7" />
+    <svg {...svgProps} className={className}>
+      <rect x="3.5" y="5" width="17" height="15.5" rx="3" />
+      <path d="M3.5 10h17M8 3v4M16 3v4" />
+    </svg>
+  );
+}
+function ScissorsIcon({ className = "h-5 w-5" }: { className?: string }) {
+  return (
+    <svg {...svgProps} className={className}>
+      <circle cx="6.5" cy="6.5" r="2.75" />
+      <circle cx="6.5" cy="17.5" r="2.75" />
+      <path d="M8.6 8.4 20 18M8.6 15.6 20 6" />
+    </svg>
+  );
+}
+function UserCheckIcon() {
+  return (
+    <svg {...svgProps} className="h-5 w-5">
+      <circle cx="10" cy="8" r="3.75" />
+      <path d="M3.5 20c.6-3.4 3.2-5.5 6.5-5.5 1.4 0 2.6.3 3.6.9M15.5 18l2 2 3.5-4" />
     </svg>
   );
 }
 function ClockIcon() {
   return (
-    <svg {...svgProps} className="h-4 w-4 shrink-0">
+    <svg {...svgProps} className="h-5 w-5">
       <circle cx="12" cy="12" r="8.5" />
       <path d="M12 7.5V12l3 2" />
     </svg>
   );
 }
-function PinIcon() {
-  return (
-    <svg {...svgProps} className="h-4 w-4">
-      <path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z" />
-      <circle cx="12" cy="10" r="2.25" />
-    </svg>
-  );
-}
-function MailIcon() {
-  return (
-    <svg {...svgProps} className="h-4 w-4">
-      <rect x="3.5" y="5.5" width="17" height="13" rx="2.5" />
-      <path d="m4.5 7 7.5 6 7.5-6" />
-    </svg>
-  );
-}
-function InstagramIcon() {
+function CheckCircleIcon() {
   return (
     <svg {...svgProps} className="h-5 w-5">
-      <rect x="3.5" y="3.5" width="17" height="17" rx="5" />
-      <circle cx="12" cy="12" r="4" />
-      <path d="M17.2 6.8h.01" strokeWidth={2.2} />
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="m8.5 12.25 2.25 2.25 4.75-5" />
     </svg>
   );
 }
-function FacebookIcon() {
+function StepIcon({ step }: { step: number }) {
   return (
-    <svg {...svgProps} className="h-5 w-5">
-      <path d="M15.5 3.5h-2.25A3.75 3.75 0 0 0 9.5 7.25V20.5M6.5 11h8" />
-    </svg>
-  );
-}
-function TikTokIcon() {
-  return (
-    <svg {...svgProps} className="h-5 w-5">
-      <path d="M13.5 3.5v11.25a3.75 3.75 0 1 1-3.75-3.75" />
-      <path d="M13.5 3.5c.4 2.6 2.3 4.4 5 4.6" />
-    </svg>
-  );
-}
-function YouTubeIcon() {
-  return (
-    <svg {...svgProps} className="h-5 w-5">
-      <rect x="2.75" y="5.5" width="18.5" height="13" rx="4" />
-      <path d="M10.25 9.5v5l4.25-2.5-4.25-2.5Z" />
-    </svg>
+    <span className="c-home-step-icon grid size-8 shrink-0 place-items-center">
+      {step === 0 ? <UserCheckIcon /> : step === 1 ? <ScissorsIcon /> : step === 2 ? <ClockIcon /> : <CheckCircleIcon />}
+    </span>
   );
 }

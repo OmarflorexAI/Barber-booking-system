@@ -4,13 +4,15 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { formatPhone } from "@/lib/phone";
-import { formatDay, formatMoney, formatTime, type Locale } from "@/lib/i18n/dictionaries";
+import { formatDay, formatMoney, formatTime, type Dictionary, type Locale } from "@/lib/i18n/dictionaries";
 import { getDictionary } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import { addDays, isLocalDate, localDayRange, toLocal } from "@/server/booking-engine/time";
 import { getStaff } from "../_shell/staff";
-import { DayBoard } from "./day-board";
+import { DayBoard, type DayShow } from "./day-board";
 import { DaySkeleton } from "./skeleton";
+import { summarizeDay, type DaySummary } from "./summary";
+import { BarberFace, CalendarIcon, CardIcon, CashIcon, ChartIcon, CheckIcon, ClockIcon, CloseIcon, ZelleIcon } from "./icons";
 import type { DayBarber, DayRow } from "./types";
 
 export const metadata: Metadata = { title: "Day", robots: { index: false } };
@@ -39,6 +41,7 @@ type BookingRecord = {
   created_at: string;
   price_cents: number;
   payment_status: "unpaid" | "paid" | "refunded";
+  paid_with: DayRow["paidWith"];
   client_note: string;
   clients: { name: string; phone_e164: string } | null;
   services: { name_en: string; name_es: string } | null;
@@ -70,12 +73,12 @@ async function Day({ searchParams }: { searchParams: Promise<Record<string, stri
     supabase.from("shops").select("name, slug, sms_enabled, plan").eq("id", shopId).maybeSingle<{ name: string; slug: string; sms_enabled: boolean; plan: string }>(),
     supabase
       .from("barbers")
-      .select("id, display_name")
+      .select("id, display_name, photo_url")
       .eq("shop_id", shopId)
       .eq("active", true)
       .order("sort_order")
       .order("id")
-      .returns<{ id: string; display_name: string }[]>(),
+      .returns<{ id: string; display_name: string; photo_url: string | null }[]>(),
   ]);
 
   const visible = barberRows ?? [];
@@ -94,11 +97,10 @@ async function Day({ searchParams }: { searchParams: Promise<Record<string, stri
     ? await Promise.all([
         supabase
           .from("bookings")
-          .select("id, barber_id, service_id, kind, status, starts_at, ends_at, created_at, price_cents, payment_status, client_note, clients(name, phone_e164), services(name_en, name_es)")
+          .select("id, barber_id, service_id, kind, status, starts_at, ends_at, created_at, price_cents, payment_status, paid_with, client_note, clients(name, phone_e164), services(name_en, name_es)")
           .in("barber_id", ids)
           .gte("starts_at", start.toISOString())
           .lt("starts_at", end.toISOString())
-          .neq("status", "cancelled")
           .order("starts_at")
           .returns<BookingRecord[]>(),
         supabase
@@ -139,7 +141,10 @@ async function Day({ searchParams }: { searchParams: Promise<Record<string, stri
       range: `${formatTime(b.starts_at, tz, locale)} – ${formatTime(b.ends_at, tz, locale)}`,
       durationMin: Math.round((endMs - startMs) / 60_000),
       price: formatMoney(b.price_cents),
+      priceCents: b.price_cents,
       paid: b.payment_status === "paid",
+      paidWith: b.paid_with,
+      paidOnline: b.payment_status === "paid",
       client: b.clients?.name ?? null,
       phone: b.clients?.phone_e164 ?? null,
       phoneLabel: b.clients?.phone_e164 ? formatPhone(b.clients.phone_e164) : null,
@@ -149,9 +154,13 @@ async function Day({ searchParams }: { searchParams: Promise<Record<string, stri
     };
   });
 
-  const barbers: DayBarber[] = visible.map((b) => ({
+  // Each chip's "(N bookings)": that Barber's day, cancelled rows left out.
+  const barbers: DayBarber[] = visible.map((b, i) => ({
     id: b.id,
     name: b.display_name,
+    photoUrl: b.photo_url,
+    tone: i % 6,
+    count: rows.filter((r) => r.barberId === b.id && r.status !== "cancelled").length,
     services: (offers ?? [])
       .filter((o) => o.barber_id === b.id && o.services?.active)
       .sort((x, y) => (x.services!.sort_order - y.services!.sort_order) || name(x.services).localeCompare(name(y.services)))
@@ -166,20 +175,32 @@ async function Day({ searchParams }: { searchParams: Promise<Record<string, stri
       }),
   }));
 
-  const href = (day: string, barber: string | null = filter) => {
+  // The tiles and the Earned card count the Barber in the filter (every Barber without one).
+  const summary = summarizeDay(filter ? rows.filter((r) => r.barberId === filter) : rows);
+  const show: DayShow | null = SHOWS.find((s) => s === sp.show) ?? null;
+  // The list hides cancelled rows unless the Cancelled tile is on.
+  const shown = rows.filter((r) => matchesShow(r, show));
+
+  const href = (day: string, barber: string | null = filter, status: DayShow | null = show) => {
     const q = new URLSearchParams();
     if (day !== today) q.set("date", day);
     if (barber) q.set("barber", barber);
+    if (status) q.set("show", status);
     const s = q.toString();
     return s ? `/app/day?${s}` : "/app/day";
   };
 
-  const chip = (on: boolean) =>
-    `inline-flex min-h-11 shrink-0 items-center rounded-full border px-4 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
-      on ? "border-ink bg-ink text-paper" : "border-line bg-surface text-ink hover:border-ink/40"
-    }`;
   const arrow =
     "press inline-grid h-12 w-12 shrink-0 place-items-center rounded-full text-ink transition-colors hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
+
+  // Today/All · Confirmed · Pending · Cancelled: each tile filters the list (?show=). Blue, green, amber, red.
+  const tiles = [
+    [null, isToday ? d.today : d.tileAll, summary.total, "oh-blue", CalendarIcon],
+    ["confirmed", d.tileConfirmed, summary.confirmed, "oh-green", CheckIcon],
+    ["pending", d.tilePending, summary.pending, "oh-amber", ClockIcon],
+    ["cancelled", d.tileCancelled, summary.cancelled, "oh-red", CloseIcon],
+  ] as const;
+  const chip = (on: boolean) => `oh-chip oh-blue press ${on ? "is-on" : ""} ${focus}`;
 
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-4">
@@ -212,14 +233,42 @@ async function Day({ searchParams }: { searchParams: Promise<Record<string, stri
           </Link>
         )}
 
-        {visible.length > 1 && (
-          <nav aria-label={d.filterLabel} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] lg:hidden">
-            <Link href={href(date, null)} scroll={false} className={chip(!filter)} aria-current={!filter ? "page" : undefined}>
-              {d.all}
+        <nav aria-label={d.statusLabel} className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 lg:gap-3">
+          {tiles.map(([key, label, count, tone, Icon]) => {
+            const on = show === key;
+            return (
+              <Link
+                key={key ?? "all"}
+                href={href(date, filter, key)}
+                scroll={false}
+                aria-current={on ? "true" : undefined}
+                data-tile={key ?? "all"}
+                className={`oh-tile ${tone} press flex min-h-[4.5rem] min-w-0 items-center gap-3 rounded-2xl px-3.5 py-3 lg:px-4 ${on ? "is-on" : ""} ${focus}`}
+              >
+                <span aria-hidden="true" className="oh-disc grid size-10 shrink-0 place-items-center rounded-full">
+                  <Icon className="size-5" />
+                </span>
+                <span className="flex min-w-0 flex-col gap-1">
+                  <span className="truncate text-sm font-medium">{label}</span>{" "}
+                  <span className="text-2xl leading-none font-semibold tracking-[-0.02em] tabular-nums">{count}</span>
+                </span>
+              </Link>
+            );
+          })}
+        </nav>
+
+        {barbers.length > 1 && (
+          <nav aria-label={d.filterLabel} className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1.5 [scrollbar-width:none] lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0">
+            <Link href={href(date, null)} scroll={false} className={`${chip(!filter)} justify-center px-5`} aria-current={!filter ? "page" : undefined}>
+              <span className="font-semibold">{d.all}</span>
             </Link>
-            {visible.map((b) => (
-              <Link key={b.id} href={href(date, b.id)} scroll={false} className={chip(filter === b.id)} aria-current={filter === b.id ? "page" : undefined}>
-                {b.display_name}
+            {barbers.map((b) => (
+              <Link key={b.id} href={href(date, b.id)} scroll={false} className={`${chip(filter === b.id)} gap-2.5 pr-4 pl-1.5`} aria-current={filter === b.id ? "page" : undefined}>
+                <BarberFace name={b.name} photoUrl={b.photoUrl} className="size-10 text-sm" />
+                <span className="flex flex-col text-left leading-tight">
+                  <span className="font-semibold">{b.name}</span>{" "}
+                  <span className="text-sm text-muted tabular-nums">{d.barberBookings(b.count)}</span>
+                </span>
               </Link>
             ))}
           </nav>
@@ -236,12 +285,77 @@ async function Day({ searchParams }: { searchParams: Promise<Record<string, stri
         timezone={tz}
         barbers={barbers}
         filter={filter}
-        rows={rows}
+        rows={shown}
+        show={show}
         isToday={isToday}
         serverNow={now}
         loadFailed={Boolean(error)}
+        summary={
+          staff.membership.role === "owner" ? (
+            <DaySummaryCard summary={summary} label={isToday ? d.earnedToday : d.earnedOn(formatDay(date, locale))} d={d} />
+          ) : null
+        }
       />
     </div>
+  );
+}
+
+const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
+
+const SHOWS = ["confirmed", "pending", "cancelled"] as const satisfies readonly DayShow[];
+
+/** Which rows a tile lists; the counts in `summarizeDay` use the same split (Confirmed includes Done). */
+function matchesShow(r: DayRow, show: DayShow | null): boolean {
+  if (show === "confirmed") return r.status === "confirmed" || r.status === "arrived";
+  if (show === "pending") return r.status === "pending_payment";
+  if (show === "cancelled") return r.status === "cancelled";
+  return r.status !== "cancelled";
+}
+
+/**
+ * The Owner's money for the day (the reference's "Day summary"): the green total, then
+ * Cash · Zelle · Card with their icons, and what still needs a method. Reports opens the Dashboard.
+ */
+function DaySummaryCard({ summary, label, d }: { summary: DaySummary; label: string; d: Dictionary["day"] }) {
+  const { earned, doneWithoutMethod } = summary;
+  return (
+    <section aria-labelledby="earned-title" className="card-depth flex min-w-0 flex-col gap-4 rounded-2xl border border-line bg-surface p-4 lg:px-5" data-testid="earned">
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="earned-title" className="flex min-w-0 items-center gap-3 text-lg font-semibold">
+          <span aria-hidden="true" className="oh-green oh-disc grid size-10 shrink-0 place-items-center rounded-full">
+            <ChartIcon className="size-5" />
+          </span>
+          <span className="truncate">{d.daySummary}</span>
+        </h2>
+        <Link href="/app/dashboard" className={`-my-2 -mr-2 inline-flex min-h-11 shrink-0 items-center rounded-full px-3 text-sm font-medium text-ink underline decoration-line underline-offset-4 transition-colors hover:decoration-ink ${focus}`}>
+          {d.reports}
+        </Link>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,17rem)] sm:items-center">
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <p className="truncate text-sm font-medium text-muted">{label}</p>
+          <p className="oh-green oh-ink text-4xl leading-none font-semibold tracking-[-0.025em] tabular-nums" data-testid="earned-total">
+            {formatMoney(earned.totalCents)}
+          </p>
+        </div>
+        <dl className="flex flex-col border-t border-line pt-1 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-4">
+          {(
+            [
+              ["cash", d.cash, earned.cash, CashIcon],
+              ["zelle", d.zelle, earned.zelle, ZelleIcon],
+              ["card", d.card, earned.card, CardIcon],
+            ] as const
+          ).map(([key, name, cents, Icon]) => (
+            <div key={key} className="flex min-h-10 items-center gap-3" data-testid={`earned-${key}`}>
+              <Icon className="size-5 shrink-0 text-muted" />
+              <dt className="min-w-0 flex-1 truncate text-sm text-muted">{name}</dt>
+              <dd className="font-semibold tabular-nums">{formatMoney(cents)}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+      {doneWithoutMethod > 0 && <p className="text-sm text-muted">{d.doneWithoutMethod(doneWithoutMethod)}</p>}
+    </section>
   );
 }
 

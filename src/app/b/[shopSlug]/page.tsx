@@ -36,9 +36,10 @@ async function ShopHome({ params, searchParams }: { params: Promise<{ shopSlug: 
   );
 }
 
-/** Shaped like the home: the glass bar, the cover, logo, name, tagline, the button, a Barber card, haircut tiles. */
+/** Shaped like the home: the glass bar over the dark hero (name, tagline, button, steps), a Barber card, haircut tiles. */
 function Loading() {
   const bar = "rounded-md bg-raised motion-safe:animate-pulse";
+  const dark = "rounded-md bg-white/12 motion-safe:animate-pulse";
   return (
     <div className="client-page relative flex min-h-dvh w-full flex-col overflow-x-clip" aria-busy="true">
       <div className="absolute inset-x-0 top-0 z-10 px-3 pt-3">
@@ -51,12 +52,17 @@ function Loading() {
         </div>
       </div>
       <main className="mx-auto flex w-full max-w-lg flex-col px-4 lg:max-w-[38rem] lg:px-0">
-        <div className="mx-[calc(50%-50vw)] h-[clamp(15rem,60vw,26rem)] bg-raised lg:h-[clamp(15rem,22vw,20rem)]" />
-        <div className="relative -mt-11 size-22 rounded-full bg-raised ring-4 ring-paper" />
-        <div className={`mt-4 h-8 w-60 ${bar}`} />
-        <div className={`mt-3 h-5 w-72 max-w-full ${bar}`} />
-        <div className="mt-6 h-[3.25rem] w-full rounded-full bg-raised" />
-        <div className={`mt-10 h-7 w-28 ${bar}`} />
+        {/* The dark hero (both themes), shaped like the home's: name, tagline, button, the steps strip. */}
+        <div className="c-home-hero c-home-hero-plain mx-[calc(50%-50vw)]">
+          <div className="mx-auto flex w-full max-w-3xl flex-col items-center px-4 pt-[calc(var(--cbar-h)+1.75rem)] pb-5 lg:pt-[calc(var(--cbar-h)+3rem)] lg:pb-8">
+            <div className={`mt-2 h-12 w-64 max-w-full ${dark}`} />
+            <div className={`mt-4 h-5 w-72 max-w-full ${dark}`} />
+            <div className={`mt-2 h-4 w-44 ${dark}`} />
+            <div className="mt-6 h-14 w-full max-w-sm rounded-full bg-white/12" />
+            <div className="c-home-steps mt-7 h-[4.5rem] w-full sm:h-14" />
+          </div>
+        </div>
+        <div className={`mx-auto mt-10 h-7 w-36 ${bar}`} />
         <div className="c-card mt-4 flex flex-col gap-4 p-4">
           <div className="flex items-center gap-3.5">
             <div className="size-16 rounded-full bg-raised" />

@@ -19,13 +19,13 @@ const en = {
     "Clients scan the QR code on your counter and book on their phone. Your barber gets an alert. We set it up with you, and the first month is free.",
   heroCta: "Get your free month",
   heroHow: "See how it works",
+  heroStepsLabel: "How it runs in your shop",
+  heroSteps: ["Share your link", "Clients book", "Barbers get alerted", "You see the day"],
 
-  // The real screenshots of the demo Shop's Client pages (public/landing/shots, `npm run landing:shots`).
+  // The real screenshots of the demo Shop's Client pages used in How it works (public/landing/shots, `npm run landing:shots`).
   shots: {
-    home: "Fresh Cuts Barbershop's booking page on a phone: a Book your cut button, the shop's barbers with who is available today, and its haircuts.",
     book: "The one-screen booking: barber Dre and a 30-minute haircut for $30 are chosen, a day is picked in the row of days and the first free time in the grid below.",
     done: "The done screen: a check mark over “You're booked”, the haircut with Dre, the day and time, the price, the shop's address, and an Add to calendar button.",
-    heroCaption: "Fresh Cuts Barbershop, our demo shop, as your clients see it.",
     bookCaption: "Pick a time",
     doneCaption: "Booked",
   },

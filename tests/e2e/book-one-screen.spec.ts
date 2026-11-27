@@ -36,6 +36,7 @@ test("book with a note, add to calendar, and come back pre-filled", async ({ pag
   await expect(summary).toContainText("Dre");
   await expect(summary).toContainText(time);
   await expect(page.getByLabel("Note for your barber (optional)")).toHaveAttribute("maxlength", "200");
+  await page.getByRole("button", { name: /^Add a note/ }).click();
   await page.getByLabel("Note for your barber (optional)").fill(NOTE);
   await fillDetails(page, `${TAG} Ana`, PHONE);
   await expect(page.getByRole("button", { name: "Not you?" })).toHaveCount(0);

@@ -7,7 +7,7 @@ config({ path: ".env.local", quiet: true });
 
 /**
  * Bug: on /b/demo-shop, clicking "Book now" did nothing for a real user. On the one-screen
- * booking the same button is "Confirm for <time>" (or "Pay at the shop" when the Shop takes cards).
+ * booking the same button is "Confirm my booking" (or "Pay at the shop" when the Shop takes cards).
  * A Client must always see an outcome after pressing it: the confirmation or a message.
  */
 const sql = postgres(process.env.DATABASE_URL!, { prepare: false, max: 1 });

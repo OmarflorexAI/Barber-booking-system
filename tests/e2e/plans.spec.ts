@@ -78,7 +78,7 @@ test("a Free Shop: no online payment on /b, Pro tags and the upgrade sheet in Se
   test.setTimeout(120_000);
   await toDetails(page);
   await expect(page.getByRole("button", { name: "Pay now" })).toHaveCount(0);
-  await expect(confirmButton(page)).toHaveText(/^Confirm for \d{1,2}:\d{2}\s?(AM|PM)$/);
+  await expect(confirmButton(page)).toHaveText("Confirm my booking");
 
   await signIn(page);
   await page.goto("/app/settings");

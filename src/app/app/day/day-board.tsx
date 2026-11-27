@@ -12,13 +12,21 @@ import {
   moveAsStaffAction,
   removeWalkInAction,
   setAttendanceAction,
+  setPaidWithAction,
   undoAttendanceAction,
   walkInAction,
   type StaffResult,
 } from "./actions";
 import { EditForm } from "./edit-form";
-import { ArrowLeftIcon, CheckIcon, ClockIcon, CloseIcon, PencilIcon, PhoneIcon, PlusIcon, ShareIcon, UserOffIcon } from "./icons";
+import { ArrowLeftIcon, BarberFace, CardIcon, CashIcon, CheckIcon, ClockIcon, CloseIcon, PencilIcon, PhoneIcon, PlusIcon, ShareIcon, UserOffIcon, ZelleIcon } from "./icons";
 import type { DayBarber, DayRow } from "./types";
+
+/** The status tile that filters the list (`?show=`); null is the default list (everything but cancelled). */
+export type DayShow = "confirmed" | "pending" | "cancelled";
+
+type PaidWith = NonNullable<DayRow["paidWith"]>;
+const METHODS: readonly PaidWith[] = ["cash", "zelle", "card"];
+const methodLabel = (d: (typeof dictionaries)[Locale]["day"], m: PaidWith) => (m === "cash" ? d.cash : m === "zelle" ? d.zelle : d.card);
 
 type Props = {
   locale: Locale;
@@ -30,9 +38,12 @@ type Props = {
   barbers: DayBarber[];
   filter: string | null;
   rows: DayRow[];
+  show: DayShow | null;
   isToday: boolean;
   serverNow: number;
   loadFailed: boolean;
+  /** The Owner's Day summary card, under the list (null for anyone else). */
+  summary?: React.ReactNode;
 };
 
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
@@ -45,7 +56,9 @@ const GRAY_CHIP =
 const SHEET =
   "m-0 mt-auto max-h-[92dvh] w-full max-w-full overflow-y-auto overscroll-contain rounded-t-2xl border border-b-0 border-line bg-surface p-0 text-ink backdrop:bg-black/50 open:translate-y-0 motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out starting:open:translate-y-full sm:m-auto sm:w-[30rem] sm:rounded-2xl sm:border-b sm:motion-safe:transition-[transform,opacity] sm:starting:open:translate-y-3 sm:starting:open:opacity-0";
 
-const isDone = (r: DayRow, now: number) => r.endMs <= now || r.status === "arrived" || r.status === "no_show";
+const isDone = (r: DayRow, now: number) => r.endMs <= now || r.status === "arrived" || r.status === "no_show" || r.status === "cancelled";
+/** Rows with no sheet: held for payment, or cancelled (read-only). */
+const isStatic = (r: DayRow) => r.status === "pending_payment" || r.status === "cancelled";
 
 /** The current minute, ticking on the minute; also refreshes the day when the app comes back. */
 function useNow(serverNow: number, live: boolean) {
@@ -141,7 +154,7 @@ function NowLine({ container, now, label, scrollIntoView }: { container: React.R
   return (
     <div
       data-testid="now-line"
-      className={`pointer-events-none absolute inset-x-0 top-0 z-10 -mt-px flex items-center ${placed ? "motion-safe:transition-transform motion-safe:duration-500" : ""}`}
+      className={`pointer-events-none absolute inset-x-1 top-0 z-10 -mt-px flex items-center ${placed ? "motion-safe:transition-transform motion-safe:duration-500" : ""}`}
       style={{ transform: `translateY(${y}px)` }}
     >
       <span className="sr-only">{label}</span>
@@ -156,16 +169,56 @@ function Tag({ children }: { children: string }) {
   return <PayTag label={children} />;
 }
 
-/** The tags under a row: how it's paid, then arrived / no-show / awaiting payment. */
+/** The sheet's tags: how it's paid, then Done (with its method) / no-show / awaiting payment / cancelled. */
 function RowTags({ row, locale }: { row: DayRow; locale: Locale }) {
   const d = dictionaries[locale].day;
   if (row.status === "pending_payment") return <Tag>{d.awaitingPayment}</Tag>;
+  if (row.status === "cancelled") return <Tag>{d.cancelledTag}</Tag>;
+  const done = row.status === "arrived";
   return (
     <>
-      {row.kind === "booking" && (row.paid ? <PayTag label={d.paidOnline} card /> : <PayTag label={d.payAtShop} />)}
-      {row.status === "arrived" && row.kind === "booking" && <Tag>{d.arrived}</Tag>}
+      {row.kind === "booking" && (row.paidOnline ? <PayTag label={d.paidOnline} card /> : !done && <PayTag label={d.payAtShop} />)}
+      {done && <Tag>{!row.paidOnline && row.paidWith ? d.doneWith(methodLabel(d, row.paidWith)) : d.arrived}</Tag>}
       {row.status === "no_show" && <Tag>{d.noShow}</Tag>}
     </>
+  );
+}
+
+/** The status pill: green Confirmed / Done, amber Pending, red Cancelled, gray No-show. */
+function StatusPill({ row, locale }: { row: DayRow; locale: Locale }) {
+  const d = dictionaries[locale].day;
+  const [tone, label] =
+    row.status === "confirmed"
+      ? ["oh-green", d.statusConfirmed]
+      : row.status === "arrived"
+        ? ["oh-green", d.arrived]
+        : row.status === "pending_payment"
+          ? ["oh-amber", d.statusPending]
+          : row.status === "cancelled"
+            ? ["oh-red", d.cancelledTag]
+            : ["oh-gray", d.noShow];
+  return <span className={`oh-pill ${tone}`}>{label}</span>;
+}
+
+/** How it was paid: Cash / Zelle / Card, "Online · Card" when paid online, "—" when not recorded. */
+function PaymentCell({ row, locale }: { row: DayRow; locale: Locale }) {
+  const d = dictionaries[locale].day;
+  if (row.status === "pending_payment") return <span className="block truncate text-muted">{d.awaitingPayment}</span>;
+  const method: PaidWith | null = row.paidOnline ? "card" : row.status === "arrived" ? row.paidWith : null;
+  if (!method) {
+    return (
+      <span className="text-muted">
+        <span aria-hidden="true">—</span>
+        <span className="sr-only">{d.payNotRecorded}</span>
+      </span>
+    );
+  }
+  const Icon = method === "cash" ? CashIcon : method === "zelle" ? ZelleIcon : CardIcon;
+  return (
+    <span className="flex min-w-0 items-center gap-1.5">
+      <Icon className="size-5 shrink-0 text-muted" />
+      <span className="truncate">{row.paidOnline ? d.onlineCard : methodLabel(d, method)}</span>
+    </span>
   );
 }
 
@@ -181,40 +234,62 @@ function RowName({ row, locale, dim }: { row: DayRow; locale: Locale; dim: boole
   );
 }
 
-/** A list row (phone, and a one-Barber Shop on any screen): time column, name + Service, price, tags. */
-function ListRow({ row, now, locale, barberName, onOpen }: { row: DayRow; now: number; locale: Locale; barberName: string | null; onOpen: (id: string, el: HTMLElement) => void }) {
+/** The Barber cell: their face (from 1024px) and their name on a pill in their color. */
+function BarberCell({ barber }: { barber: DayBarber | undefined }) {
+  if (!barber) return null;
+  return (
+    <span className="flex min-w-0 items-center gap-2">
+      <BarberFace name={barber.name} photoUrl={barber.photoUrl} className="oh-face size-8 text-xs" />
+      <span className={`oh-pill oh-p${barber.tone} min-w-0 truncate`}>{barber.name}</span>
+    </span>
+  );
+}
+
+/**
+ * One row of the day. One markup for every width, laid out by CSS (globals.css → "Owner Home"):
+ * a stacked card row on phones (time · client · status / Service · price / Barber · payment),
+ * the table's columns from 1024px (Time · Client · Barber · Service + price · Payment · Status).
+ */
+function ListRow({ row, now, locale, barber, onOpen }: { row: DayRow; now: number; locale: Locale; barber: DayBarber | undefined; onOpen: (id: string, el: HTMLElement) => void }) {
   const d = dictionaries[locale].day;
   const dim = isDone(row, now);
   const body = (
     <>
-      <span className="flex flex-col pt-0.5">
-        <span className={`font-mono text-base font-semibold tabular-nums ${dim ? "text-muted" : "text-ink"}`}>
+      <span className="oh-c-time flex flex-col">
+        <span className={`text-base font-semibold tabular-nums ${dim ? "text-muted" : "text-ink"}`}>
           {row.startHm}
-          <span className="ml-1 font-sans text-xs font-medium text-muted">{row.startPeriod}</span>
+          <span className="ml-1 text-xs font-medium text-muted">{row.startPeriod}</span>
         </span>
-        <span className="font-mono text-sm text-muted tabular-nums">{row.endHm}</span>
+        <span className="text-sm text-muted tabular-nums">{row.endHm}</span>
       </span>
-      <span className="flex min-w-0 flex-col gap-0.5">
+      <span className="oh-c-client flex min-w-0 flex-col gap-0.5">
         <RowName row={row} locale={locale} dim={dim} />
-        <span className="truncate text-sm text-muted">
-          {row.service} · <span className="font-mono tabular-nums">{d.min(row.durationMin)}</span>
-        </span>
         {row.note && <span className="truncate text-sm italic text-muted">{row.note}</span>}
-        {barberName && <span className="truncate text-sm text-muted">{barberName}</span>}
-        <span className="mt-1.5 flex flex-wrap gap-1.5">
-          <RowTags row={row} locale={locale} />
+      </span>
+      <span className="oh-c-service min-w-0 truncate text-sm text-muted">
+        {row.service} · <span className="tabular-nums">{d.min(row.durationMin)}</span>
+      </span>
+      <span className={`oh-c-price text-sm font-semibold tabular-nums ${dim ? "text-muted" : "text-ink"}`}>{row.price}</span>
+      {/* One line on phones (Barber · payment); two table cells from 1024px (display: contents). */}
+      <span className="oh-meta">
+        <span className="oh-c-barber min-w-0">
+          <BarberCell barber={barber} />
+        </span>
+        <span className="oh-c-pay min-w-0 text-sm">
+          <PaymentCell row={row} locale={locale} />
         </span>
       </span>
-      <span className={`pt-0.5 font-mono text-sm font-medium tabular-nums ${dim ? "text-muted" : "text-ink"}`}>{row.price}</span>
+      <span className="oh-c-status">
+        <StatusPill row={row} locale={locale} />
+      </span>
     </>
   );
-  const grid = "grid min-h-16 w-full grid-cols-[4.75rem_minmax(0,1fr)_auto] items-start gap-x-3 py-3 text-left";
   return (
-    <li data-start={row.startMs} data-end={row.endMs} data-row={row.id} data-done={dim || undefined} className="border-b border-line">
-      {row.status === "pending_payment" ? (
-        <div className={grid}>{body}</div>
+    <li data-start={row.startMs} data-end={row.endMs} data-row={row.id} data-done={dim || undefined} className="oh-li">
+      {isStatic(row) ? (
+        <div className="oh-row">{body}</div>
       ) : (
-        <button type="button" className={`${grid} -mx-2 w-[calc(100%+1rem)] rounded-lg px-2 transition-colors hover:bg-raised ${focusRing}`} onClick={(e) => onOpen(row.id, e.currentTarget)}>
+        <button type="button" className={`oh-row oh-row-tap ${focusRing} focus-visible:-outline-offset-2`} onClick={(e) => onOpen(row.id, e.currentTarget)}>
           {body}
         </button>
       )}
@@ -222,47 +297,16 @@ function ListRow({ row, now, locale, barberName, onOpen }: { row: DayRow; now: n
   );
 }
 
-/** A compact cell in the Owner's desktop columns. */
-function CellRow({ row, now, locale, onOpen }: { row: DayRow; now: number; locale: Locale; onOpen: (id: string, el: HTMLElement) => void }) {
-  const d = dictionaries[locale].day;
-  const dim = isDone(row, now);
-  const body = (
-    <>
-      <span className="flex items-start justify-between gap-2">
-        <RowName row={row} locale={locale} dim={dim} />
-        <span className={`font-mono text-sm font-medium tabular-nums ${dim ? "text-muted" : "text-ink"}`}>{row.price}</span>
-      </span>
-      <span className="truncate text-sm text-muted">
-        {row.service} · <span className="font-mono tabular-nums">{d.min(row.durationMin)}</span>
-      </span>
-      {row.note && <span className="truncate text-sm italic text-muted">{row.note}</span>}
-      <span className="mt-1 flex flex-wrap gap-1.5">
-        <RowTags row={row} locale={locale} />
-      </span>
-    </>
-  );
-  // The Dashboard's card treatment (16px corners, the soft light-mode depth) at cell size.
-  const box = "card-depth flex min-h-16 w-full min-w-0 flex-col gap-0.5 rounded-2xl border border-line bg-surface px-3.5 py-3 text-left";
-  if (row.status === "pending_payment") return <div className={box} data-row={row.id}>{body}</div>;
-  return (
-    <button type="button" data-row={row.id} className={`${box} transition-colors hover:border-ink/40 ${focusRing}`} onClick={(e) => onOpen(row.id, e.currentTarget)}>
-      {body}
-    </button>
-  );
-}
-
 export function DayBoard(props: Props) {
-  const { locale, rows, barbers, filter, isToday } = props;
+  const { locale, rows, barbers, filter, isToday, show } = props;
   const t = dictionaries[locale];
   const d = t.day;
   const now = useNow(props.serverNow, isToday);
   const listRef = useRef<HTMLOListElement>(null);
-  const gridRef = useRef<HTMLDivElement>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [walkInOpen, setWalkInOpen] = useState(false);
   const [flash, setFlash] = useState<string | null>(null);
 
-  const columns = barbers.length > 1;
   const nameOf = (id: string) => barbers.find((b) => b.id === id)?.name ?? "";
   const listRows = filter ? rows.filter((r) => r.barberId === filter) : rows;
   const canWalkIn = isToday && barbers.some((b) => b.services.length > 0);
@@ -272,17 +316,11 @@ export function DayBoard(props: Props) {
     setOpenId(id);
   }, []);
 
-  // Desktop columns: one band per distinct start time, so rows line up across Barbers.
-  const bands = [...new Set(rows.map((r) => r.startMs))].sort((a, b) => a - b).map((start) => {
-    const inBand = rows.filter((r) => r.startMs === start);
-    return { start, end: Math.max(...inBand.map((r) => r.endMs)), rows: inBand, label: inBand[0] };
-  });
-
   const empty = (list: DayRow[]) =>
     list.length === 0 && (
       <div className="flex flex-col items-start gap-3 border-y border-line py-6">
-        <p>{isToday ? d.emptyToday : d.emptyOther}</p>
-        {props.bookingPath && <ShareLink path={props.bookingPath} shopName={props.shopName} locale={locale} />}
+        <p>{show ? d.emptyShow : isToday ? d.emptyToday : d.emptyOther}</p>
+        {props.bookingPath && !show && <ShareLink path={props.bookingPath} shopName={props.shopName} locale={locale} />}
       </div>
     );
 
@@ -299,59 +337,29 @@ export function DayBoard(props: Props) {
         </Notice>
       )}
 
-      {/* Phone list (and a one-Barber Shop on any screen). */}
-      <div className={columns ? "lg:hidden" : "lg:max-w-3xl"}>
-        {empty(listRows) || (
+      {/* One list: stacked card rows on phones, the table from 1024px (its header row shows there). */}
+      {empty(listRows) || (
+        <div className="card-depth min-w-0 overflow-hidden rounded-2xl border border-line bg-surface">
+          <div aria-hidden="true" className="oh-row oh-head border-b border-line text-sm font-medium text-muted">
+            <span className="oh-c-time">{d.colTime}</span>
+            <span className="oh-c-client">{d.colClient}</span>
+            <span className="oh-c-barber">{d.colBarber}</span>
+            <span className="oh-c-service">{d.colService}</span>
+            <span className="oh-c-pay">{d.colPayment}</span>
+            <span className="oh-c-status">{d.colStatus}</span>
+          </div>
           <div className="relative">
-            <ol ref={listRef} className="border-t border-line">
+            <ol ref={listRef}>
               {listRows.map((r) => (
-                <ListRow key={r.id} row={r} now={now} locale={locale} barberName={!filter && barbers.length > 1 ? nameOf(r.barberId) : null} onOpen={open} />
+                <ListRow key={r.id} row={r} now={now} locale={locale} barber={barbers.find((b) => b.id === r.barberId)} onOpen={open} />
               ))}
             </ol>
             {isToday && <NowLine container={listRef} now={now} label={nowLabel} scrollIntoView />}
           </div>
-        )}
-      </div>
-
-      {/* Owner desktop: one column per Barber under a shared time axis. */}
-      {columns && (
-        <div className="hidden lg:block">
-          {empty(rows) || (
-            <div ref={gridRef} className="relative" style={{ ["--cols" as string]: barbers.length }}>
-              <div className="grid grid-cols-[5.5rem_repeat(var(--cols),minmax(0,1fr))] gap-x-3 border-b border-line pb-2">
-                <span />
-                {barbers.map((b) => (
-                  <span key={b.id} className="truncate text-sm font-semibold">
-                    {b.name}
-                  </span>
-                ))}
-              </div>
-              <div>
-                {bands.map((band) => (
-                  <div key={band.start} data-start={band.start} data-end={band.end} className="grid grid-cols-[5.5rem_repeat(var(--cols),minmax(0,1fr))] gap-x-3 border-b border-line py-2">
-                    <span className="flex flex-col pt-2">
-                      <span className={`font-mono text-base font-semibold tabular-nums ${band.end <= now ? "text-muted" : "text-ink"}`}>
-                        {band.label.startHm}
-                        <span className="ml-1 font-sans text-xs font-medium text-muted">{band.label.startPeriod}</span>
-                      </span>
-                    </span>
-                    {barbers.map((b) => (
-                      <div key={b.id} className="flex min-w-0 flex-col gap-2">
-                        {band.rows
-                          .filter((r) => r.barberId === b.id)
-                          .map((r) => (
-                            <CellRow key={r.id} row={r} now={now} locale={locale} onOpen={open} />
-                          ))}
-                      </div>
-                    ))}
-                  </div>
-                ))}
-              </div>
-              {isToday && <NowLine container={gridRef} now={now} label={nowLabel} />}
-            </div>
-          )}
         </div>
       )}
+
+      {props.summary}
 
       {canWalkIn && (
         <div className="sticky z-20 mt-auto flex pt-2 lg:justify-end" style={{ bottom: "calc(var(--shell-bottom, calc(var(--tabbar-h, 64px) + env(safe-area-inset-bottom))) + 0.75rem)" }}>
@@ -442,7 +450,7 @@ function RowSheet(props: {
   const t = dictionaries[locale];
   const d = t.day;
   const router = useRouter();
-  const [mode, setMode] = useState<"actions" | "edit" | "move" | "cancel" | "remove">("actions");
+  const [mode, setMode] = useState<"actions" | "pay" | "edit" | "move" | "cancel" | "remove">("actions");
   const [error, setError] = useState<string | null>(null);
   const [slot, setSlot] = useState<Slot | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -467,6 +475,9 @@ function RowSheet(props: {
   const locked = row && (row.kind === "walk_in" ? d.lockedWalkIn : row.status !== "confirmed" ? d.lockedDone : null);
   // A Walk-in can still change Service or Barber; a finished Booking can't change at all.
   const editLocked = row && row.kind === "booking" && row.status !== "confirmed";
+  const done = row?.status === "arrived";
+  // "Done", "Done · Cash" or "Paid online · Card" once it's marked.
+  const doneLabel = !row || !done ? d.arrived : row.paidOnline ? d.paidOnlineCard : row.paidWith ? d.doneWith(methodLabel(d, row.paidWith)) : d.arrived;
 
   const errorBox = error && (
     <Notice role="alert">
@@ -512,42 +523,53 @@ function RowSheet(props: {
 
               {errorBox}
 
-              <div className="overflow-hidden rounded-2xl border border-line">
+              <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line">
                 {row.kind === "booking" && (
-                  <div className="divide-y divide-line">
-                    {(["arrived", "no_show"] as const).map((s) => {
-                      const on = row.status === s;
-                      return (
-                        <button
-                          key={s}
-                          type="button"
-                          aria-pressed={on}
-                          className={`${actionRow} ${on ? "bg-raised" : ""}`}
-                          disabled={pending || on}
-                          onClick={() => run(() => setAttendanceAction(row.id, s), () => {})}
-                        >
-                          {s === "arrived" ? <CheckIcon className="h-6 w-6" /> : <UserOffIcon className="h-6 w-6" />}
-                          <span className="flex-1">{s === "arrived" ? d.arrived : d.noShow}</span>
-                          {on && <CheckIcon className="h-5 w-5 text-muted" />}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <>
+                    {/* Done asks how they paid (Cash · Zelle · Card); paid online is Card already. */}
+                    <button
+                      type="button"
+                      aria-pressed={done}
+                      className={`${actionRow} ${done ? "bg-raised" : ""}`}
+                      disabled={pending || done}
+                      onClick={() => (row.paidOnline ? run(() => setAttendanceAction(row.id, "arrived"), () => {}) : (setError(null), setMode("pay")))}
+                    >
+                      <CheckIcon className="h-6 w-6" />
+                      <span className="flex-1">{doneLabel}</span>
+                      {done && <CheckIcon className="h-5 w-5 text-muted" />}
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={row.status === "no_show"}
+                      className={`${actionRow} ${row.status === "no_show" ? "bg-raised" : ""}`}
+                      disabled={pending || row.status === "no_show"}
+                      onClick={() => run(() => setAttendanceAction(row.id, "no_show"), () => {})}
+                    >
+                      <UserOffIcon className="h-6 w-6" />
+                      <span className="flex-1">{d.noShow}</span>
+                      {row.status === "no_show" && <CheckIcon className="h-5 w-5 text-muted" />}
+                    </button>
+                  </>
                 )}
-                <div className={`divide-y divide-line ${row.kind === "booking" ? "border-t border-line" : ""}`}>
-                  <button type="button" className={actionRow} disabled={pending || Boolean(editLocked)} onClick={() => { setError(null); setMode("edit"); }}>
-                    <PencilIcon className="h-6 w-6" />
-                    <span className="flex-1">{d.edit}</span>
+                {done && !row.paidOnline && (
+                  <button type="button" className={actionRow} disabled={pending} onClick={() => { setError(null); setMode("pay"); }}>
+                    <CashIcon className="h-6 w-6" />
+                    <span className="flex-1">{row.paidWith ? d.changePayment : d.addPayment}</span>
+                    {row.kind === "walk_in" && row.paidWith && <span className="text-sm text-muted">{methodLabel(d, row.paidWith)}</span>}
                   </button>
-                  <button type="button" className={actionRow} disabled={pending || Boolean(locked)} onClick={() => { setError(null); setMode("move"); }}>
-                    <ClockIcon className="h-6 w-6" />
-                    <span className="flex-1">{d.move}</span>
-                  </button>
-                  <button type="button" className={actionRow} disabled={pending || Boolean(locked)} onClick={() => { setError(null); setMode("cancel"); }}>
-                    <CloseIcon className="h-6 w-6" />
-                    <span className="flex-1">{d.cancel}</span>
-                  </button>
-                </div>
+                )}
+                <button type="button" className={actionRow} disabled={pending || Boolean(editLocked)} onClick={() => { setError(null); setMode("edit"); }}>
+                  <PencilIcon className="h-6 w-6" />
+                  <span className="flex-1">{d.edit}</span>
+                </button>
+                <button type="button" className={actionRow} disabled={pending || Boolean(locked)} onClick={() => { setError(null); setMode("move"); }}>
+                  <ClockIcon className="h-6 w-6" />
+                  <span className="flex-1">{d.move}</span>
+                </button>
+                <button type="button" className={actionRow} disabled={pending || Boolean(locked)} onClick={() => { setError(null); setMode("cancel"); }}>
+                  <CloseIcon className="h-6 w-6" />
+                  <span className="flex-1">{d.cancel}</span>
+                </button>
               </div>
               {(row.status === "arrived" || row.status === "no_show") && row.kind === "booking" && <p className="text-sm text-muted">{d.attendanceHint}</p>}
               {locked && <p className="text-sm text-muted">{locked}</p>}
@@ -556,6 +578,48 @@ function RowSheet(props: {
                   {d.removeWalkIn}
                 </button>
               )}
+            </>
+          )}
+
+          {mode === "pay" && (
+            <>
+              <div className="flex items-center gap-2">
+                <BackButton label={d.back} onClick={() => { setMode("actions"); setError(null); }} />
+                <div className="flex min-w-0 flex-col">
+                  <h2 id="row-sheet-title" className="text-xl font-semibold tracking-tight">
+                    {d.payHow}
+                  </h2>
+                  <p className="truncate text-sm text-muted">
+                    {row.kind === "walk_in" ? d.walkIn : row.client} · <span className="tabular-nums">{row.price}</span>
+                  </p>
+                </div>
+              </div>
+              {errorBox}
+              {/* Three 48px choices; tapping one saves it (and marks the Booking Done). */}
+              <div role="group" aria-label={d.payHowLabel} className="grid grid-cols-3 gap-2">
+                {METHODS.map((m) => {
+                  const on = done && row.paidWith === m;
+                  return (
+                    <button
+                      key={m}
+                      type="button"
+                      aria-pressed={on}
+                      disabled={pending}
+                      className={`press inline-flex min-h-12 min-w-0 items-center justify-center rounded-full border px-3 font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${focusRing} ${
+                        on ? "border-ink bg-ink text-paper" : "border-line bg-surface text-ink hover:border-ink/40"
+                      }`}
+                      onClick={() =>
+                        run(
+                          () => (done ? setPaidWithAction(row.id, m) : setAttendanceAction(row.id, "arrived", m)),
+                          (r) => r.ok && setMode("actions"),
+                        )
+                      }
+                    >
+                      <span className="truncate">{methodLabel(d, m)}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </>
           )}
 

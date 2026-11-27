@@ -388,11 +388,6 @@ body:has(.landing) {
       animation-timeline: view();
       animation-range: cover 10vh cover 70vh;
     }
-    /* The hero panel is on screen at load: it opens over the first half-screen of scroll. */
-    #hero-panel .landing-widen {
-      animation-timeline: scroll(root);
-      animation-range: 0px 50vh;
-    }
 
     .landing [data-fade-bg] > img {
       animation: landing-photo linear both;
@@ -1247,27 +1242,46 @@ body:has(.landing) {
 }
 
 /*
- * Hero gradient (hero.tsx): the FAQ band's Velaris gradient behind the hero screenshot, on the panel
- * tone (its ground reads --l-bg, overridden here). The CSS gradient below is what shows at
- * load (the hero never waits on WebGL) and stays without WebGL; the canvas fades in over it
- * (.velaris-canvas) and is released when the panel is well off screen. On load the layer fades
- * in (opacity only). No red.
+ * Hero (hero.tsx): a full-bleed shop photo with a dark veil for contrast (white text stays
+ * above 4.5:1 on any part of the picture), one glossy red capsule button with a single soft
+ * glow, and a slim glass strip of four steps. On load the text rises in once (opacity and
+ * translate only; reduced motion: it is simply there). Red here is the button the user asked for.
  */
-.landing .hero-velaris {
-  --l-bg: var(--l-panel);
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background-color: var(--l-bg);
-  background-image:
-    radial-gradient(60% 55% at 50% 30%, rgb(58 61 68 / 0.5), transparent 75%),
-    radial-gradient(50% 45% at 20% 20%, rgb(46 49 55 / 0.6), transparent 70%),
-    radial-gradient(50% 50% at 82% 65%, rgb(46 49 55 / 0.55), transparent 70%),
-    radial-gradient(70% 45% at 40% 95%, rgb(26 27 31 / 0.8), transparent 70%);
+.landing .hero-veil {
+  background:
+    linear-gradient(to bottom, rgb(0 0 0 / 0.55) 0%, rgb(0 0 0 / 0.62) 45%, rgb(0 0 0 / 0.78) 80%, var(--l-bg) 100%);
+}
+.landing .hero-cta {
+  background-image: linear-gradient(to bottom, oklch(60% 0.2 27), oklch(50% 0.2 27));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.38),
+    inset 0 -1px 0 rgb(0 0 0 / 0.18),
+    0 10px 28px -8px oklch(55% 0.2 27 / 0.6);
+  transition: filter 0.2s;
+}
+.landing .hero-cta:hover {
+  filter: brightness(1.08);
+}
+.landing .hero-glass {
+  background: rgb(255 255 255 / 0.1);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.16),
+    inset 0 1px 0 rgb(255 255 255 / 0.22);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  backdrop-filter: blur(18px) saturate(1.3);
+}
+.landing .hero-glass > li {
+  background: rgb(0 0 0 / 0.28);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .landing .hero-velaris {
-    animation: hero-velaris-in 1.2s cubic-bezier(0.33, 0, 0.15, 1) 0.1s both;
+  .landing .hero-rise {
+    animation: hero-rise 0.9s cubic-bezier(0.16, 1, 0.3, 1) var(--d, 0ms) both;
+  }
+}
+@keyframes hero-rise {
+  from {
+    opacity: 0;
+    translate: 0 18px;
   }
 }
 @keyframes hero-velaris-in {
@@ -1279,9 +1293,7 @@ body:has(.landing) {
 /*
  * Product shots (shot.tsx): real screenshots of the demo Shop's Client pages, cut to a phone
  * screen's rounded corners, with a faint light rim drawn inside (an inset ring over the image)
- * so their dark ground separates from the near-black page. The hero's carries the page's one
- * soft, offset shadow and rises in once on load from already visible (translate and opacity;
- * reduced motion: it is simply there).
+ * so their dark ground separates from the near-black page.
  */
 .landing .l-shot {
   position: relative;
@@ -1296,22 +1308,6 @@ body:has(.landing) {
   border-radius: inherit;
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14);
   pointer-events: none;
-}
-.landing .hero-shot {
-  box-shadow:
-    0 32px 64px -28px rgb(0 0 0 / 0.8),
-    0 12px 24px -12px rgb(0 0 0 / 0.5);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .landing .hero-shot {
-    animation: hero-shot-in 1s cubic-bezier(0.16, 1, 0.3, 1) 0.15s both;
-  }
-}
-@keyframes hero-shot-in {
-  from {
-    opacity: 0.35;
-    translate: 0 32px;
-  }
 }
 
 /*
@@ -2143,6 +2139,445 @@ body:has(.landing) {
 @media (min-width: 1024px) {
   .c-home-row {
     scroll-padding-inline: 0;
+  }
+}
+/* Client home (reference restyle, 2026-11-27). The hero is dark in both themes (a photo
+   hero, like the reference); everything under it follows the theme. Accent = the Shop's
+   preset (--c-accent); green/amber are availability status only, never barber red. */
+@media (min-width: 1024px) {
+  /* Under the hero the home breaks out of the 38rem column: up to 64rem, centered. */
+  .c-home-wide {
+    --w: min(64rem, calc(100vw - 4rem));
+    width: var(--w);
+    margin-inline: calc((100% - var(--w)) / 2);
+  }
+  .c-home-barbers {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(15rem, 20rem));
+    justify-content: center;
+    gap: 1.25rem;
+  }
+}
+.c-home-hero {
+  color: oklch(98% 0 0);
+  background: oklch(14% 0.005 260);
+  isolation: isolate;
+}
+/* No cover: the dark ground with a faint fine-line texture and a breath of the accent. */
+.c-home-hero-plain {
+  background:
+    radial-gradient(70% 60% at 50% 0%, color-mix(in oklch, var(--c-accent, oklch(60% 0 0)) 22%, transparent), transparent 72%),
+    repeating-linear-gradient(135deg, oklch(100% 0 0 / 0.025) 0 1px, transparent 1px 7px),
+    radial-gradient(120% 90% at 50% 120%, oklch(22% 0.005 260), oklch(12% 0.004 260));
+}
+.c-home-hero-shade {
+  background:
+    linear-gradient(180deg, oklch(0% 0 0 / 0.55) 0%, oklch(0% 0 0 / 0.35) 38%, oklch(0% 0 0 / 0.78) 100%);
+}
+.c-home-hero-plain .c-home-hero-shade {
+  background: linear-gradient(180deg, transparent 60%, oklch(0% 0 0 / 0.35));
+}
+.c-home-hero-dim {
+  color: oklch(100% 0 0 / 0.8);
+}
+.c-home-name {
+  font-size: clamp(2.375rem, 11vw, 4.25rem);
+  line-height: 0.98;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+  text-shadow: 0 2px 24px oklch(0% 0 0 / 0.35);
+}
+.c-home-logo {
+  background: oklch(98% 0 0);
+  box-shadow: 0 0 0 3px oklch(100% 0 0 / 0.16), 0 10px 30px -10px oklch(0% 0 0 / 0.6);
+}
+/* The one soft outer glow allowed: under the hero's primary button. */
+.c-home-cta {
+  min-height: 3.5rem;
+  --c-btn-shadow: 0 10px 30px -10px color-mix(in oklch, var(--c-accent, var(--ink)) 70%, transparent);
+}
+/* The four steps: a slim glass strip at the foot of the hero. */
+.c-home-steps {
+  border-radius: 1.25rem;
+  background: oklch(100% 0 0 / 0.07);
+  box-shadow: inset 0 0 0 1px oklch(100% 0 0 / 0.13);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
+}
+.c-home-steps > li + li {
+  border-left: 1px solid oklch(100% 0 0 / 0.12);
+}
+.c-home-step-icon {
+  color: oklch(100% 0 0 / 0.92);
+}
+/* Section headings: centered, with thin accent rules on both sides. */
+.c-home-h2 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.875rem;
+  font-size: 1.5rem;
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  text-align: center;
+  text-wrap: balance;
+}
+.c-home-h2::before,
+.c-home-h2::after {
+  content: "";
+  flex: 1 1 0;
+  max-width: 7rem;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--c-accent, var(--ink)));
+}
+.c-home-h2::after {
+  background: linear-gradient(270deg, transparent, var(--c-accent, var(--ink)));
+}
+.c-home-initials {
+  color: oklch(96% 0 0);
+  background:
+    radial-gradient(90% 70% at 50% 0%, color-mix(in oklch, var(--c-accent, oklch(60% 0 0)) 26%, transparent), transparent 70%),
+    repeating-linear-gradient(135deg, oklch(100% 0 0 / 0.03) 0 1px, transparent 1px 7px),
+    oklch(18% 0.005 260);
+}
+.c-home-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ink);
+  background: color-mix(in oklch, var(--c-accent, var(--ink)) 14%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--c-accent, var(--ink)) 26%, transparent);
+}
+.c-home-list > li {
+  position: relative;
+  padding-left: 0.875rem;
+}
+.c-home-list > li::before {
+  content: "";
+  position: absolute;
+  left: 0.125rem;
+  top: 0.55em;
+  width: 0.3125rem;
+  height: 0.3125rem;
+  border-radius: 999px;
+  background: currentColor;
+  opacity: 0.7;
+}
+/* Availability: green today, amber later, grey nothing soon (status colors, not the accent). */
+.c-home-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  flex: none;
+  border-radius: 999px;
+  background: var(--muted);
+}
+.c-home-dot[data-state="today"] {
+  background: oklch(68% 0.17 150);
+  box-shadow: 0 0 0 3px oklch(68% 0.17 150 / 0.2);
+}
+.c-home-dot[data-state="later"] {
+  background: oklch(78% 0.15 75);
+  box-shadow: 0 0 0 3px oklch(78% 0.15 75 / 0.2);
+}
+/* Haircut tile: the label bar along the bottom (dark glass, light text, both themes). */
+.c-home-cut-bar {
+  color: oklch(98% 0 0);
+  background: oklch(10% 0.004 260 / 0.72);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+.c-home-cut-dim {
+  color: oklch(100% 0 0 / 0.78);
+}
+.c-home-foot {
+  border-top: 1px solid var(--line);
+}
+.c-home-contact {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 2.75rem;
+  max-width: 100%;
+  border-radius: 0.75rem;
+  font-size: 0.9375rem;
+  color: var(--ink);
+}
+.c-home-contact-icon {
+  color: var(--c-accent, var(--ink));
+}
+.c-home-social {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 999px;
+  color: var(--ink);
+  background: var(--raised);
+  box-shadow: inset 0 0 0 1px var(--line);
+  transition: background-color 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (hover: hover) and (pointer: fine) {
+  .c-home-social:hover {
+    background: color-mix(in oklch, var(--c-accent, var(--ink)) 14%, var(--raised));
+  }
+}
+/* Booking (reference restyle, 2026-11-27): /b/<shopSlug>/book (booking-flow.tsx). The header
+   reuses the home's dark hero (.c-home-hero, dark in both themes); everything under it follows
+   the theme. Accent = the Shop's preset (--c-accent); green marks done steps and the booking
+   summary only (a status color, never barber red). Only transform/opacity animate. */
+@media (min-width: 768px) {
+  /* From 768px the booking breaks out of the phone column so day and time sit side by side. */
+  .c-book-wide {
+    --w: min(60rem, calc(100vw - 4rem));
+    width: var(--w);
+    margin-inline: calc((100% - var(--w)) / 2);
+  }
+}
+.c-bk-name {
+  font-size: clamp(1.875rem, 8vw, 2.75rem);
+  line-height: 1.02;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+  text-shadow: 0 2px 24px oklch(0% 0 0 / 0.35);
+}
+.c-bk-back {
+  color: oklch(100% 0 0 / 0.86);
+}
+@media (hover: hover) and (pointer: fine) {
+  .c-bk-back:hover {
+    background: oklch(100% 0 0 / 0.1);
+  }
+}
+/* The four steps: round icons joined by a line. Done: accent ring and a green check badge;
+   current: a stronger accent ring with a soft halo ring (no blur glow); to do: faint glass. */
+.c-bk-steps {
+  --bk-hi: oklch(from var(--c-accent, oklch(85% 0 0)) max(l, 0.7) c h);
+}
+.c-bk-step {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  padding-inline: 0.25rem;
+  color: oklch(100% 0 0 / 0.66);
+}
+.c-bk-step + .c-bk-step::before {
+  content: "";
+  position: absolute;
+  top: calc(1.375rem - 1px);
+  left: calc(-50% + 1.375rem + 0.375rem);
+  right: calc(50% + 1.375rem + 0.375rem);
+  height: 2px;
+  border-radius: 2px;
+  background: oklch(100% 0 0 / 0.2);
+}
+.c-bk-step[data-state="done"] + .c-bk-step::before {
+  background: var(--bk-hi);
+}
+.c-bk-step[data-state="done"],
+.c-bk-step[data-state="current"] {
+  color: oklch(98% 0 0);
+}
+.c-bk-step-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 999px;
+  background: oklch(100% 0 0 / 0.07);
+  box-shadow: inset 0 0 0 1.5px oklch(100% 0 0 / 0.24);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+.c-bk-step[data-state="done"] .c-bk-step-icon {
+  box-shadow: inset 0 0 0 1.5px var(--bk-hi);
+}
+.c-bk-step[data-state="current"] .c-bk-step-icon {
+  background: color-mix(in oklch, var(--bk-hi) 24%, transparent);
+  box-shadow:
+    inset 0 0 0 2px var(--bk-hi),
+    0 0 0 4px color-mix(in oklch, var(--bk-hi) 22%, transparent);
+}
+/* A check badge on a corner: done steps (green), the chosen day and time (accent ring). */
+.c-bk-badge {
+  position: absolute;
+  top: -0.375rem;
+  right: -0.375rem;
+  display: grid;
+  width: 1.125rem;
+  height: 1.125rem;
+  padding: 0.1875rem;
+  border-radius: 999px;
+  color: var(--c-accent, var(--ink));
+  background: var(--surface);
+  box-shadow: 0 0 0 1.5px var(--c-accent, var(--ink));
+}
+.c-bk-steps .c-bk-badge {
+  top: -0.125rem;
+  right: -0.3125rem;
+  width: 1.25rem;
+  height: 1.25rem;
+  color: oklch(16% 0.01 150);
+  background: oklch(76% 0.16 150);
+  box-shadow: 0 0 0 2px oklch(14% 0.005 260);
+}
+.c-bk-eyebrow {
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  font-weight: 600;
+  color: var(--muted);
+}
+.c-bk-title {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  font-size: 1.0625rem;
+  line-height: 1.25;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+.c-bk-title > svg {
+  color: var(--c-accent, var(--ink));
+}
+.c-bk-price {
+  font-size: 1.75rem;
+  line-height: 1.1;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--c-accent, var(--ink));
+}
+/* "Change barber": the accent-outline pill. Open, it becomes a quiet "Close". */
+.c-bk-change {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding-inline: 1rem;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--c-accent, var(--ink));
+  background: color-mix(in oklch, var(--c-accent, var(--ink)) 7%, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--c-accent, var(--ink));
+}
+.c-bk-change.is-quiet {
+  color: var(--ink);
+  background: var(--raised);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+@media (hover: hover) and (pointer: fine) {
+  .c-bk-change:not(.is-quiet):hover {
+    background: color-mix(in oklch, var(--c-accent, var(--ink)) 13%, transparent);
+  }
+}
+/* The date card: arrows either side of the month, then the day tiles (the row scrolls inside
+   itself, .c-dayrow). The chosen day is the accent tile with a check badge. */
+.c-bk-arrow {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 999px;
+  color: var(--ink);
+  background: var(--raised);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.c-bk-day {
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.125rem;
+  width: 3.5rem;
+  min-height: 4.5rem;
+  border-radius: 0.875rem;
+  color: var(--ink);
+  background: var(--raised);
+  box-shadow: inset 0 0 0 1px var(--c-rim-in, var(--line));
+}
+.c-bk-day.is-closed > span:not(.c-bk-badge) {
+  opacity: 0.42;
+}
+.c-bk-day[aria-pressed="true"] {
+  color: var(--c-accent-ink, var(--paper));
+  background: var(--c-accent, var(--ink));
+  box-shadow:
+    inset 0 1px 0 oklch(100% 0 0 / 0.16),
+    0 6px 14px -8px color-mix(in oklch, var(--c-accent, var(--ink)) 80%, transparent);
+}
+@media (hover: hover) and (pointer: fine) {
+  .c-bk-day[aria-pressed="false"]:hover {
+    background: var(--surface);
+  }
+}
+.c-bk-time {
+  position: relative;
+}
+/* The summary: a green-tinted ring (an outline, so the card keeps its own shadow) and a green
+   check disc in the header; the price reads green. */
+.c-bk-summary {
+  --bk-ok: oklch(50% 0.14 150);
+  outline: 1.5px solid color-mix(in oklch, var(--bk-ok) 55%, transparent);
+  outline-offset: -1.5px;
+  background: color-mix(in oklch, var(--bk-ok) 5%, var(--surface));
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .c-bk-summary {
+    --bk-ok: oklch(76% 0.15 150);
+  }
+}
+:root[data-theme="dark"] .c-bk-summary {
+  --bk-ok: oklch(76% 0.15 150);
+}
+.c-bk-ok {
+  color: var(--bk-ok);
+}
+.c-bk-summary-icon {
+  display: grid;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0.375rem;
+  border-radius: 999px;
+  color: var(--surface);
+  background: var(--bk-ok);
+}
+/* "Add a note": a row button; its chevron turns to show the field is open. */
+.c-bk-row-icon {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  flex: none;
+  border-radius: 0.75rem;
+  color: var(--c-accent, var(--ink));
+  background: color-mix(in oklch, var(--c-accent, var(--ink)) 10%, var(--raised));
+}
+.c-bk-row-chevron {
+  display: grid;
+  flex: none;
+  color: var(--muted);
+  rotate: -90deg;
+}
+.c-bk-row-chevron[data-open] {
+  rotate: 90deg;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .c-bk-row-chevron {
+    transition: rotate 220ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 }
 /* The ground (both themes; each sets --c-ground and --c-aura): a soft vertical light pinned to
@@ -3450,4 +3885,199 @@ body:has(.landing) {
     transform: none;
     transition: none;
   }
+}
+
+/* Owner Home (reference restyle) ──────────────────────────────────────────────────────────
+ * /app/day after DESIGN.md → "Simplified flow" (reversed by the user 2026-11-27): colored status
+ * tiles (blue day total, green Confirmed, amber Pending, red Cancelled), Barber chips with faces,
+ * one list that is a table from 1024px and stacked card rows on phones, and the Day summary card.
+ * Each tone is one color token per theme; its tint and ring are mixed from it with --surface.
+ * Colored text (pills, the green total) on its tint: ≥ 4.8:1 light, ≥ 5.2:1 dark. Tile text is
+ * --ink. The active tile/chip gets one soft outer glow in its color; nothing here animates
+ * except .press (transform, reduced-motion aware).
+ */
+.staff-page {
+  --oh-blue: oklch(50% 0.16 258);
+  --oh-green: oklch(50% 0.13 150);
+  --oh-amber: oklch(52% 0.12 70);
+  --oh-red: oklch(52% 0.18 27);
+  --oh-gray: oklch(48% 0.01 260);
+  /* Barber name pills, picked by sort order (blue, red, violet, teal, orange, pink). */
+  --oh-p0: oklch(50% 0.16 258);
+  --oh-p1: oklch(52% 0.18 27);
+  --oh-p2: oklch(50% 0.17 300);
+  --oh-p3: oklch(50% 0.09 195);
+  --oh-p4: oklch(52% 0.13 55);
+  --oh-p5: oklch(52% 0.17 350);
+  --oh-tint: 9%;
+  --oh-disc-mix: 16%;
+  --oh-ring: 34%;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .staff-page {
+    --oh-blue: oklch(82% 0.1 255);
+    --oh-green: oklch(84% 0.14 150);
+    --oh-amber: oklch(86% 0.13 80);
+    --oh-red: oklch(80% 0.11 25);
+    --oh-gray: oklch(80% 0.01 260);
+    --oh-p0: oklch(82% 0.1 255);
+    --oh-p1: oklch(80% 0.11 25);
+    --oh-p2: oklch(82% 0.11 300);
+    --oh-p3: oklch(84% 0.09 195);
+    --oh-p4: oklch(85% 0.11 60);
+    --oh-p5: oklch(82% 0.11 350);
+    --oh-tint: 16%;
+    --oh-disc-mix: 26%;
+    --oh-ring: 45%;
+  }
+}
+:root[data-theme="dark"] .staff-page {
+  --oh-blue: oklch(82% 0.1 255);
+  --oh-green: oklch(84% 0.14 150);
+  --oh-amber: oklch(86% 0.13 80);
+  --oh-red: oklch(80% 0.11 25);
+  --oh-gray: oklch(80% 0.01 260);
+  --oh-p0: oklch(82% 0.1 255);
+  --oh-p1: oklch(80% 0.11 25);
+  --oh-p2: oklch(82% 0.11 300);
+  --oh-p3: oklch(84% 0.09 195);
+  --oh-p4: oklch(85% 0.11 60);
+  --oh-p5: oklch(82% 0.11 350);
+  --oh-tint: 16%;
+  --oh-disc-mix: 26%;
+  --oh-ring: 45%;
+}
+.oh-blue { --oh: var(--oh-blue); }
+.oh-green { --oh: var(--oh-green); }
+.oh-amber { --oh: var(--oh-amber); }
+.oh-red { --oh: var(--oh-red); }
+.oh-gray { --oh: var(--oh-gray); }
+.oh-p0 { --oh: var(--oh-p0); }
+.oh-p1 { --oh: var(--oh-p1); }
+.oh-p2 { --oh: var(--oh-p2); }
+.oh-p3 { --oh: var(--oh-p3); }
+.oh-p4 { --oh: var(--oh-p4); }
+.oh-p5 { --oh: var(--oh-p5); }
+.oh-ink { color: var(--oh); }
+
+/* The status tiles: tinted surface, a colored ring, the icon on a colored disc. */
+.oh-tile {
+  background: color-mix(in oklch, var(--oh) var(--oh-tint), var(--surface));
+  color: var(--ink);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklch, var(--oh) var(--oh-ring), var(--surface)),
+    0 1px 2px oklch(0% 0 0 / 0.06);
+}
+.oh-tile.is-on {
+  box-shadow:
+    inset 0 0 0 1.5px var(--oh),
+    0 6px 20px -8px color-mix(in oklch, var(--oh) 70%, transparent);
+}
+.oh-disc {
+  background: color-mix(in oklch, var(--oh) var(--oh-disc-mix), var(--surface));
+  color: var(--oh);
+}
+
+/* Barber chips: a white capsule with the face; the chosen one takes the blue ring and glow. */
+.oh-chip {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  min-height: 3.5rem;
+  border-radius: 9999px;
+  background: var(--surface);
+  color: var(--ink);
+  white-space: nowrap;
+  box-shadow:
+    inset 0 0 0 1px var(--line),
+    0 1px 2px oklch(0% 0 0 / 0.06);
+}
+.oh-chip.is-on {
+  background: color-mix(in oklch, var(--oh) var(--oh-tint), var(--surface));
+  box-shadow:
+    inset 0 0 0 1.5px var(--oh),
+    0 3px 10px -5px color-mix(in oklch, var(--oh) 70%, transparent);
+}
+
+/* Pills: status (Confirmed, Done, Pending, Cancelled, No-show) and the Barber's name. */
+.oh-pill {
+  display: inline-block;
+  max-width: 100%;
+  height: 1.75rem;
+  padding-inline: 0.625rem;
+  border-radius: 9999px;
+  background: color-mix(in oklch, var(--oh) var(--oh-tint), var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--oh) var(--oh-ring), var(--surface));
+  color: var(--oh);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.75rem;
+  white-space: nowrap;
+}
+
+/* The list. Phones: a stacked card row (time | client · status / Service · price / Barber · payment). */
+.oh-li + .oh-li {
+  border-top: 1px solid var(--line);
+}
+.oh-row {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 4.25rem minmax(0, 1fr) auto;
+  grid-template-areas:
+    "time client status"
+    "time service price"
+    "time meta meta";
+  align-items: center;
+  gap: 0.375rem 0.75rem;
+  padding: 0.875rem 1rem;
+  text-align: left;
+}
+/* The table's header row and the Barber's face in a row: from 1024px only. */
+.oh-head,
+.oh-face {
+  display: none;
+}
+.oh-c-time { grid-area: time; align-self: start; }
+.oh-c-client { grid-area: client; }
+.oh-c-status { grid-area: status; justify-self: end; }
+.oh-c-service { grid-area: service; }
+.oh-c-price { grid-area: price; justify-self: end; }
+.oh-meta {
+  grid-area: meta;
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.75rem;
+}
+@media (hover: hover) and (pointer: fine) {
+  .oh-row-tap:hover {
+    background: var(--raised);
+  }
+}
+
+/* From 1024px: the table. Time · Client · Barber · Service (price under it) · Payment · Status. */
+@media (min-width: 1024px) {
+  .oh-row {
+    grid-template-columns: 5.5rem minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr) 8rem;
+    grid-template-areas:
+      "time client barber service pay status"
+      "time client barber price pay status";
+    gap: 0.125rem 1rem;
+    padding: 0.75rem 1.25rem;
+  }
+  .oh-head {
+    grid-template-areas: "time client barber service pay status";
+    padding-block: 0.75rem;
+  }
+  .oh-head { display: grid; }
+  .oh-face { display: grid; }
+  .oh-meta { display: contents; }
+  .oh-c-time { align-self: center; }
+  .oh-c-barber { grid-area: barber; }
+  .oh-c-pay { grid-area: pay; }
+  .oh-c-status { justify-self: start; }
+  .oh-c-service { align-self: end; }
+  .oh-c-price { align-self: start; justify-self: start; }
+  .oh-head .oh-c-service { align-self: center; }
 }

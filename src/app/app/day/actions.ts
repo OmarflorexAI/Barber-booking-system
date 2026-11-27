@@ -32,9 +32,27 @@ async function run(fn: (userId: string) => Promise<unknown>): Promise<StaffResul
 
 const Id = z.uuid();
 
-export async function setAttendanceAction(bookingId: string, status: "arrived" | "no_show"): Promise<StaffResult> {
-  if (!Id.safeParse(bookingId).success || !["arrived", "no_show"].includes(status)) return { ok: false, code: "INVALID_INPUT" };
-  return run((userId) => bookingEngine().setAttendance({ userId, bookingId, status }));
+const PaidWith = z.enum(["cash", "zelle", "card"]);
+type PaidWithValue = z.infer<typeof PaidWith>;
+
+/** Mark Done (arrived, optionally with how it was paid) or no-show. Online-paid Bookings are always card. */
+export async function setAttendanceAction(
+  bookingId: string,
+  status: "arrived" | "no_show",
+  paidWith?: PaidWithValue,
+): Promise<StaffResult> {
+  const method = PaidWith.optional().safeParse(paidWith);
+  if (!Id.safeParse(bookingId).success || !["arrived", "no_show"].includes(status) || !method.success) {
+    return { ok: false, code: "INVALID_INPUT" };
+  }
+  return run((userId) => bookingEngine().setAttendance({ userId, bookingId, status, paidWith: method.data }));
+}
+
+/** Add or change how a Done Booking or Walk-in was paid. */
+export async function setPaidWithAction(bookingId: string, paidWith: PaidWithValue): Promise<StaffResult> {
+  const method = PaidWith.safeParse(paidWith);
+  if (!Id.safeParse(bookingId).success || !method.success) return { ok: false, code: "INVALID_INPUT" };
+  return run((userId) => bookingEngine().setPaidWith({ userId, bookingId, paidWith: method.data }));
 }
 
 /** Undo a mistaken arrived / no-show: the Booking goes back to confirmed. */

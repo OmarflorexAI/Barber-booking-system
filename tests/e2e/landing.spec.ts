@@ -105,15 +105,17 @@ test("the landing links to no live booking page (Clients book only from a Shop's
   await expect(page.getByText("Try it: tap a service")).toHaveCount(0);
 });
 
-test("the hero and How it works show real screenshots of the Client pages, only the hero's eager", async ({ page }) => {
+test("the hero is a full-bleed photo with the four steps (no phone), and How it works shows real screenshots, lazily", async ({ page }) => {
   await page.goto("/");
-  const hero = page.getByRole("img", { name: en.shots.home });
-  await expect(hero).toBeVisible();
+  const hero = page.locator("#top img").first();
   await expect(hero).toHaveAttribute("loading", "eager");
-  await expect(hero).toHaveAttribute("sizes", /.+/);
-  // The browser got a real, decoded picture (AVIF/WebP from the <picture>, or the JPEG).
+  await expect(hero).toHaveAttribute("fetchpriority", "high");
+  await expect(hero).toHaveAttribute("sizes", "100vw");
   await expect.poll(() => hero.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBeGreaterThan(0);
-  expect(await hero.evaluate((img: HTMLImageElement) => img.currentSrc)).toMatch(/\/landing\/shots\/client-home-\d+\.(avif|webp|jpg)$/);
+  await expect(page.locator("#top img")).toHaveCount(1);
+  const steps = page.locator("#top ol > li");
+  await expect(steps).toHaveCount(4);
+  for (const [i, label] of en.heroSteps.entries()) await expect(steps.nth(i)).toHaveText(label);
 
   for (const alt of [en.shots.book, en.shots.done]) {
     const shot = page.getByRole("img", { name: alt });

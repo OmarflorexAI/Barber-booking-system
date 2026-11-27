@@ -50,5 +50,5 @@ export async function fillDetails(page: Page, name: string, phone: string) {
   await page.getByLabel("Mobile phone").fill(phone);
 }
 
-/** The submit button for paying at the Shop: "Confirm for 2:00 PM", or "Pay at the shop" when the Shop takes card payments. */
+/** The submit button for paying at the Shop: "Confirm my booking", or "Pay at the shop" when the Shop takes card payments. */
 export const confirmButton = (page: Page) => page.locator('main form button[type=submit][data-pay="in_person"]');
