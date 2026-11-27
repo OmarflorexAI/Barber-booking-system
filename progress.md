@@ -60,7 +60,14 @@ A grilling with the user (R1–R41) settled a simpler product. The full decision
   - the ES note placeholder "Diseño, cerquillo…" is waiting on the user's word for a line-up
   - `booking-flow.tsx` has a hardcoded English sr-only "Instagram" (older code)
 
-**Order change (user, 2026-11-27):** the landing (step 6) comes next, before steps 3–5.
+**Order change (user, 2026-11-27):** the landing (step 6) came next, before steps 3–5.
+
+**Step 6 DONE 2026-11-27 (QA 8/9 PASS, the footer tap-width fail fixed afterwards; build passes):**
+- **Sections:** the landing at `/` is rebuilt. Hero (a real dark Pixel 7 shot of `/b/demo-shop`) → Why (holds the old Facts) → How it works (4 steps beside the real booking and done shots) → Setup (holds the first-month rail) → Pricing → FAQ → Contact → Footer.
+- **Removed:** `hero-phone.tsx`, `facts.tsx` and `first-month.tsx`, plus the old booking PNGs and photos.
+- **Shots:** `public/landing/shots/` (AVIF/WebP/JPEG at 400/800, via `shot.tsx`). `npm run landing:shots` (`scripts/landing-shots.mjs`) re-captures them: it books one real demo slot, then deletes it. `sharp` is now a devDependency.
+- **Copy:** it claims nothing unbuilt (no Telegram, texts, Offers or earnings). After steps 3–4, add "what you earned" and the alert channel to How it works, and retake the shots.
+- **Open:** the shots show demo-shop's Pay now / Pay at the shop and "Text messages are not active yet", which is waiting on the user (turn those off on demo-shop and retake?).
 
 The audit items under "START HERE" below still need the user. The simplified flow doesn't replace them.
 
