@@ -109,7 +109,7 @@ async function avatarObjects() {
 
 /** Opens /b, picks Haircut and returns whether a Barber button with this name is offered. */
 async function onBookingPage(page: Page, name: string) {
-  await page.goto(`/b/${shop.slug}`);
+  await page.goto(`/b/${shop.slug}/book`);
   await page.getByRole("button", { name: /^Haircut\b/ }).first().click();
   await expect(page.getByRole("button", { name: /Carlos/ })).toBeVisible();
   return page.getByRole("button", { name: new RegExp(name) }).count();

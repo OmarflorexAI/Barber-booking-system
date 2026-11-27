@@ -23,7 +23,7 @@ test.afterAll(async () => {
 });
 
 async function goToFirstFreeSlot(page: Page) {
-  await page.goto("/b/demo-shop");
+  await page.goto("/b/demo-shop/book");
   await page.getByRole("button", { name: /^Haircut\b/ }).first().click();
   await page.getByRole("button", { name: /Carlos/ }).click();
   // Skip today (it may be late or Sunday); take the first later day that has times.

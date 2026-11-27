@@ -22,7 +22,7 @@ test.afterAll(async () => {
 });
 
 async function toDetails(page: Page) {
-  await page.goto("/b/demo-shop");
+  await page.goto("/b/demo-shop/book");
   await page.getByRole("button", { name: /^Haircut\b/ }).first().click();
   await page.getByRole("button", { name: /Dre/ }).click();
   const days = page.getByRole("tab");

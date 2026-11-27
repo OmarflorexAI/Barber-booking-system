@@ -1,35 +1,47 @@
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { ClientShell } from "@/components/client-shell";
+import { DEFAULT_ACCENT, isAccent } from "@/lib/accents";
+import { dictionaries } from "@/lib/i18n/dictionaries";
 import { getLocale } from "@/lib/i18n/server";
 import { bookingEngine } from "@/server/engine";
-import { BookingFlow } from "./booking-flow";
-import { ShopHeader } from "./shop-header";
+import { ClientHome } from "./home";
 
-export default function ShopBookingPage(props: PageProps<"/b/[shopSlug]">) {
+/** The Client home (what the QR code opens). Booking itself is /b/<shopSlug>/book. */
+export default function ShopHomePage(props: PageProps<"/b/[shopSlug]">) {
   return (
     <Suspense fallback={<Loading />}>
-      <ShopBooking params={props.params} searchParams={props.searchParams} />
+      <ShopHome params={props.params} searchParams={props.searchParams} />
     </Suspense>
   );
 }
 
-async function ShopBooking({ params, searchParams }: { params: Promise<{ shopSlug: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+async function ShopHome({ params, searchParams }: { params: Promise<{ shopSlug: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const [{ shopSlug }, query] = await Promise.all([params, searchParams]);
-  await connection(); // prices depend on "now" (specials end), so never prerender
-  const [locale, catalog] = await Promise.all([getLocale(), bookingEngine().getShopCatalog(shopSlug, new Date())]);
+  await connection(); // prices and next free times depend on "now", so never prerender
+  const now = new Date();
+  const [locale, catalog] = await Promise.all([getLocale(), bookingEngine().getShopCatalog(shopSlug, now)]);
   if (!catalog) notFound();
   // Opened from our landing ("See a real booking page"): the top bar offers the way back.
   const fromSite = query.from === "site";
-  return <BookingFlow catalog={catalog} locale={locale} fromSite={fromSite} header={<ShopHeader shop={catalog.shop} locale={locale} />} />;
+  const accent = isAccent(catalog.shop.accent) ? catalog.shop.accent : DEFAULT_ACCENT;
+  return (
+    // The Shop's accent (globals.css → "Client page accent"); `contents` keeps the layout untouched.
+    <div data-accent={accent} className="contents">
+      <ClientShell locale={locale} t={dictionaries[locale]} shop={null} backHref={fromSite ? (locale === "es" ? "/es" : "/") : undefined}>
+        <ClientHome catalog={catalog} locale={locale} now={now} />
+      </ClientShell>
+    </div>
+  );
 }
 
-/** Shaped like the first step: the glass bar, the Shop's front, the step counter, a ruled list of Services. */
+/** Shaped like the home: the glass bar, the cover, logo, name, tagline, the button, a Barber card, haircut tiles. */
 function Loading() {
+  const bar = "rounded-md bg-raised motion-safe:animate-pulse";
   return (
-    <div className="client-page flex min-h-dvh w-full flex-col" aria-busy="true">
-      {/* The glass nav's shape (client-nav.tsx): mark, language, the three-way theme switch. */}
-      <div className="px-3 pt-3">
+    <div className="client-page relative flex min-h-dvh w-full flex-col overflow-x-clip" aria-busy="true">
+      <div className="absolute inset-x-0 top-0 z-10 px-3 pt-3">
         <div className="c-bar mx-auto flex h-16 max-w-3xl items-center justify-between gap-2 rounded-full pr-[11px] pl-4">
           <div className="size-7 rounded-full bg-raised" />
           <div className="flex items-center gap-2">
@@ -38,24 +50,32 @@ function Loading() {
           </div>
         </div>
       </div>
-      <main className="mx-auto flex w-full max-w-lg flex-col px-4">
-        <div className="flex flex-col pt-6 pb-8">
-          <div className="size-22 rounded-full bg-raised motion-safe:animate-pulse" />
-          <div className="mt-4 h-8 w-56 rounded-md bg-raised motion-safe:animate-pulse" />
-          <div className="c-card mt-5 h-[8.1rem]" />
+      <main className="mx-auto flex w-full max-w-lg flex-col px-4 lg:max-w-[38rem] lg:px-0">
+        <div className="mx-[calc(50%-50vw)] h-[clamp(15rem,60vw,26rem)] bg-raised lg:h-[clamp(15rem,22vw,20rem)]" />
+        <div className="relative -mt-11 size-22 rounded-full bg-raised ring-4 ring-paper" />
+        <div className={`mt-4 h-8 w-60 ${bar}`} />
+        <div className={`mt-3 h-5 w-72 max-w-full ${bar}`} />
+        <div className="mt-6 h-[3.25rem] w-full rounded-full bg-raised" />
+        <div className={`mt-10 h-7 w-28 ${bar}`} />
+        <div className="c-card mt-4 flex flex-col gap-4 p-4">
+          <div className="flex items-center gap-3.5">
+            <div className="size-16 rounded-full bg-raised" />
+            <div className="flex flex-col gap-2">
+              <div className={`h-4 w-24 ${bar}`} />
+              <div className={`h-3.5 w-36 ${bar}`} />
+            </div>
+          </div>
+          <div className="h-12 rounded-full bg-raised" />
         </div>
-        <div className="flex min-h-11 items-center justify-end border-t border-line pt-2">
-          <div className="h-4 w-36 rounded-md bg-raised motion-safe:animate-pulse" />
-        </div>
-        <div className="mt-3 mb-5 h-8 w-52 rounded-md bg-raised motion-safe:animate-pulse" />
-        <div className="c-card divide-y divide-line overflow-hidden">
+        <div className={`mt-10 h-7 w-32 ${bar}`} />
+        <div className="mt-4 grid grid-cols-2 gap-3">
           {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="flex min-h-16 items-center justify-between gap-4 px-4 py-3">
-              <div className="flex flex-col gap-2">
-                <div className="h-4 w-32 rounded-md bg-raised motion-safe:animate-pulse" />
-                <div className="h-3.5 w-16 rounded-md bg-raised motion-safe:animate-pulse" />
+            <div key={i} className="c-card overflow-hidden">
+              <div className="aspect-[4/3] bg-raised" />
+              <div className="flex flex-col gap-2 p-3.5">
+                <div className={`h-4 w-24 ${bar}`} />
+                <div className={`h-3.5 w-16 ${bar}`} />
               </div>
-              <div className="h-4 w-12 rounded-md bg-raised motion-safe:animate-pulse" />
             </div>
           ))}
         </div>

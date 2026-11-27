@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { flushSync } from "react-dom";
@@ -50,6 +51,14 @@ function bioFor(b: Barber, locale: Locale) {
   return mine.trim() || other.trim();
 }
 
+/** A Service and/or Barber ("any" = any available) picked before booking opens (home page cards). */
+export type BookingPreset = { serviceId: string | null; barberId: string | "any" | null };
+const EMPTY_PRESET: BookingPreset = { serviceId: null, barberId: null };
+function startStep(p: BookingPreset): Step {
+  if (!p.serviceId) return "service";
+  return p.barberId ? "time" : "barber";
+}
+
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
 /** A ruled row inside one .c-card (the recipe in globals.css → "Client pages (premium)"). */
 const rowClass = "c-row press w-full justify-between gap-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink";
@@ -61,15 +70,32 @@ const rowClass = "c-row press w-full justify-between gap-4 focus-visible:outline
  * step 2 a glass dock pinned to the bottom (.c-dock) carries what is chosen so far, and on
  * the details step the one primary button.
  */
-export function BookingFlow({ catalog, locale, header, fromSite = false }: { catalog: Catalog; locale: Locale; header?: React.ReactNode; fromSite?: boolean }) {
+export function BookingFlow({
+  catalog,
+  locale,
+  header,
+  fromSite = false,
+  preset: initialPreset = EMPTY_PRESET,
+  homeHref,
+}: {
+  catalog: Catalog;
+  locale: Locale;
+  header?: React.ReactNode;
+  fromSite?: boolean;
+  /** Choices made on the home page (already checked by the page): their steps are skipped. */
+  preset?: BookingPreset;
+  /** Back from the first step shown returns here (the Client home). */
+  homeHref?: string;
+}) {
   const t = dictionaries[locale];
   const { shop, services, barbers } = catalog;
 
-  const [step, setStep] = useState<Step>("service");
+  const [preset, setPreset] = useState(initialPreset);
+  const [step, setStep] = useState<Step>(() => startStep(initialPreset));
   // 1 = forward (the new step comes in from the right), -1 = back.
   const [dir, setDir] = useState<1 | -1>(1);
-  const [serviceId, setServiceId] = useState<string | null>(null);
-  const [barberId, setBarberId] = useState<string | "any" | null>(null);
+  const [serviceId, setServiceId] = useState<string | null>(initialPreset.serviceId);
+  const [barberId, setBarberId] = useState<string | "any" | null>(initialPreset.serviceId ? initialPreset.barberId : null);
   const [slot, setSlot] = useState<Slot | null>(null);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -181,11 +207,17 @@ export function BookingFlow({ catalog, locale, header, fromSite = false }: { cat
 
   const showFront = !!header && (step === "service" || !takingBookings);
   const stepNo = STEPS.indexOf(step) + 1;
-  const backTo: Partial<Record<Step, Step>> = {
-    barber: "service",
-    time: "barber",
-    details: "time",
-  };
+  // Back goes to the previous step the Client saw; a step the home page answered is skipped,
+  // and from the first step shown it is the home page itself.
+  const skipped = (s: Step) => (s === "service" && !!preset.serviceId) || (s === "barber" && !!preset.barberId);
+  const backTo: Partial<Record<Step, Step | "home">> = {};
+  for (const s of ["service", "barber", "time", "details"] as const) {
+    const prev = STEPS.slice(0, STEPS.indexOf(s)).filter((p) => !skipped(p)).at(-1);
+    const target = prev ?? (homeHref ? "home" : undefined);
+    if (target) backTo[s] = target;
+  }
+  const presetBarber = preset.barberId && preset.barberId !== "any" ? (barbers.find((b) => b.id === preset.barberId) ?? null) : null;
+  const listedServices = presetBarber ? services.filter((s) => presetBarber.services[s.id]) : services;
   const stepTitle: Record<Step, string> = {
     service: t.stepService,
     barber: t.stepBarber,
@@ -222,26 +254,22 @@ export function BookingFlow({ catalog, locale, header, fromSite = false }: { cat
         <>
           <div className="flex flex-col gap-2.5 border-t border-line pt-3 lg:flex-row lg:items-center lg:gap-6">
             <div className="flex min-h-11 items-center gap-2 lg:flex-1">
-              {backTo[step] && (
-                <button
-                  type="button"
-                  onClick={() => go(backTo[step]!)}
-                  className={`press -ml-2.5 inline-flex min-h-11 items-center gap-1 rounded-full pr-3.5 pl-2 text-sm font-medium text-ink hover:bg-raised ${focusRing}`}
-                >
-                  <svg
-                    aria-hidden="true"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    className="h-5 w-5"
-                  >
-                    <path d="M15 5l-7 7 7 7" />
-                  </svg>
+              {backTo[step] === "home" && homeHref ? (
+                <Link href={homeHref} className={`press -ml-2.5 inline-flex min-h-11 items-center gap-1 rounded-full pr-3.5 pl-2 text-sm font-medium text-ink hover:bg-raised ${focusRing}`}>
+                  <BackChevron />
                   {t.back}
-                </button>
+                </Link>
+              ) : (
+                backTo[step] && (
+                  <button
+                    type="button"
+                    onClick={() => go(backTo[step] as Step)}
+                    className={`press -ml-2.5 inline-flex min-h-11 items-center gap-1 rounded-full pr-3.5 pl-2 text-sm font-medium text-ink hover:bg-raised ${focusRing}`}
+                  >
+                    <BackChevron />
+                    {t.back}
+                  </button>
+                )
               )}
               <p className="ml-auto text-sm font-medium text-muted" aria-live="polite">
                 {t.stepOf(stepNo, STEPS.length, t.stepNames[step])}
@@ -281,15 +309,21 @@ export function BookingFlow({ catalog, locale, header, fromSite = false }: { cat
 
             {step === "service" && (
               <ul className="c-card divide-y divide-line overflow-hidden">
-                {services.map((s) => (
+                {listedServices.map((s) => (
                   <li key={s.id}>
                     <button
                       type="button"
                       onClick={() => {
                         setServiceId(s.id);
-                        setBarberId(null);
                         setSlot(null);
-                        go("barber");
+                        // A Barber picked on the home page stays picked: straight on to the time.
+                        if (preset.barberId) {
+                          setBarberId(preset.barberId);
+                          go("time");
+                        } else {
+                          setBarberId(null);
+                          go("barber");
+                        }
                       }}
                       className={`${rowClass} min-h-[4.5rem]! lg:min-h-16!`}
                     >
@@ -602,6 +636,7 @@ export function BookingFlow({ catalog, locale, header, fromSite = false }: { cat
                 onAgain={() => {
                   setResult(null);
                   setSlot(null);
+                  setPreset(EMPTY_PRESET);
                   go("service");
                 }}
               />
@@ -772,6 +807,13 @@ function Chevron() {
       className="c-chevron h-5 w-5 shrink-0 text-muted"
     >
       <path d="M9 5l7 7-7 7" />
+    </svg>
+  );
+}
+function BackChevron() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
+      <path d="M15 5l-7 7 7 7" />
     </svg>
   );
 }

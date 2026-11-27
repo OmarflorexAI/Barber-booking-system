@@ -58,7 +58,7 @@ async function signIn(page: Page) {
 
 /** /b up to the details step (Service, Barber, the first day with a free time). */
 async function toDetails(page: Page) {
-  await page.goto(`/b/${shop.slug}`);
+  await page.goto(`/b/${shop.slug}/book`);
   await page.getByRole("button", { name: /^Haircut\b/ }).first().click();
   await page.getByRole("button", { name: /Dre/ }).click();
   const days = page.getByRole("tab");

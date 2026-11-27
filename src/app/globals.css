@@ -2614,6 +2614,114 @@ body:has(.landing) {
   --c-chip-in-shadow: inset 0 1px 0 var(--c-glint), inset 0 0 0 1px var(--c-rim-in);
   --c-success: oklch(72% 0.19 150);
 }
+/* ── Client page accent (PRD R39) ─────────────────────────────────────────────────────────
+ * The Shop's preset accent: data-accent="<key>" on a wrapper around .client-page (keys in
+ * src/lib/accents.ts). Each preset sets ONE color token, --c-accent, plus the label color on
+ * it (--c-accent-ink); everything below reads those two. It replaces the ink capsule on the
+ * Client pages only: the primary button, "any barber" disc, the chosen day and time, a
+ * pressed chip and the chosen payment radio. The staff app never carries data-accent.
+ * Light: a deep tone with a white label. Dark: a light tone with a near-black label
+ * (oklch(20% 0.01 260)). The button's top is the accent +5% L (worst case for the white label).
+ * WCAG ratios checked (label on accent / label on button top), sRGB-converted:
+ *   red      light 6.62 / 5.34   dark 6.81
+ *   blue     light 6.72 / 5.41   dark 7.85
+ *   gold     light 6.66 / 5.37   dark 10.30
+ *   emerald  light 6.48 / 5.24   dark 8.94
+ *   violet   light 7.22 / 5.80   dark 7.52
+ *   orange   light 6.37 / 5.14   dark 8.41
+ *   teal     light 6.56 / 5.29   dark 9.13
+ *   rose     light 6.64 / 5.36   dark 7.32
+ * (dark top is lighter than the accent, so the label only gains there.)
+ */
+[data-accent] {
+  --c-accent-ink: oklch(100% 0 0);
+}
+[data-accent="red"] { --c-accent: oklch(50% 0.19 27); }
+[data-accent="blue"] { --c-accent: oklch(48% 0.17 260); }
+[data-accent="gold"] { --c-accent: oklch(48% 0.1 75); }
+[data-accent="emerald"] { --c-accent: oklch(47% 0.1 160); }
+[data-accent="violet"] { --c-accent: oklch(48% 0.2 295); }
+[data-accent="orange"] { --c-accent: oklch(50% 0.14 45); }
+[data-accent="teal"] { --c-accent: oklch(47% 0.08 195); }
+[data-accent="rose"] { --c-accent: oklch(50% 0.18 5); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) [data-accent] { --c-accent-ink: oklch(20% 0.01 260); }
+  :root:not([data-theme="light"]) [data-accent="red"] { --c-accent: oklch(72% 0.16 25); }
+  :root:not([data-theme="light"]) [data-accent="blue"] { --c-accent: oklch(74% 0.12 255); }
+  :root:not([data-theme="light"]) [data-accent="gold"] { --c-accent: oklch(82% 0.13 85); }
+  :root:not([data-theme="light"]) [data-accent="emerald"] { --c-accent: oklch(76% 0.14 160); }
+  :root:not([data-theme="light"]) [data-accent="violet"] { --c-accent: oklch(74% 0.14 295); }
+  :root:not([data-theme="light"]) [data-accent="orange"] { --c-accent: oklch(77% 0.14 55); }
+  :root:not([data-theme="light"]) [data-accent="teal"] { --c-accent: oklch(77% 0.11 195); }
+  :root:not([data-theme="light"]) [data-accent="rose"] { --c-accent: oklch(74% 0.15 5); }
+}
+:root[data-theme="dark"] [data-accent] { --c-accent-ink: oklch(20% 0.01 260); }
+:root[data-theme="dark"] [data-accent="red"] { --c-accent: oklch(72% 0.16 25); }
+:root[data-theme="dark"] [data-accent="blue"] { --c-accent: oklch(74% 0.12 255); }
+:root[data-theme="dark"] [data-accent="gold"] { --c-accent: oklch(82% 0.13 85); }
+:root[data-theme="dark"] [data-accent="emerald"] { --c-accent: oklch(76% 0.14 160); }
+:root[data-theme="dark"] [data-accent="violet"] { --c-accent: oklch(74% 0.14 295); }
+:root[data-theme="dark"] [data-accent="orange"] { --c-accent: oklch(77% 0.14 55); }
+:root[data-theme="dark"] [data-accent="teal"] { --c-accent: oklch(77% 0.11 195); }
+:root[data-theme="dark"] [data-accent="rose"] { --c-accent: oklch(74% 0.15 5); }
+/* The capsule tokens follow the accent. (0,3,0) and after the theme blocks above, so it wins
+   over both :is(.client-page) theme rules. */
+:root [data-accent] .client-page {
+  --c-btn-top: oklch(from var(--c-accent) calc(l + 0.05) c h);
+  --c-btn-bot: var(--c-accent);
+  --c-btn-ink: var(--c-accent-ink);
+  --c-btn-hi: oklch(100% 0 0 / 0.28);
+  --c-focus: 0 0 0 4px color-mix(in oklch, var(--c-accent) 28%, transparent);
+}
+[data-accent] .client-page .c-chip[aria-pressed="true"],
+[data-accent] .client-page .c-chip[aria-checked="true"],
+[data-accent] .client-page .c-time[aria-pressed="true"],
+[data-accent] .client-page .c-slots .c-day-ink,
+[data-accent] .client-page .c-pay.is-on .c-radio {
+  background: var(--c-accent);
+  color: var(--c-accent-ink);
+}
+[data-accent] .client-page .c-radio-dot {
+  background: var(--c-accent-ink);
+}
+/* Client home (/b/<shopSlug>, home.tsx). .c-btn-soft: a card's own button ("Book with Dre"),
+   one step under the primary: an accent-tinted capsule with an ink label (ink on a 12-18%
+   tint keeps the label at the plain ink contrast, well over 4.5:1 in both themes). */
+.c-btn-soft {
+  min-height: 3rem;
+  background: color-mix(in oklch, var(--c-accent, var(--ink)) 11%, var(--surface));
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--c-accent, var(--ink)) 22%, transparent);
+  transition: background-color 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (hover: hover) and (pointer: fine) {
+  .c-btn-soft:hover {
+    background: color-mix(in oklch, var(--c-accent, var(--ink)) 18%, var(--surface));
+  }
+}
+/* A haircut with no photo: its name on a quiet fill, a breath of the accent from one corner. */
+.c-home-tile {
+  background:
+    radial-gradient(120% 90% at 100% 0%, color-mix(in oklch, var(--c-accent, var(--ink)) 10%, transparent), transparent 70%),
+    var(--raised);
+}
+/* The Barber row scrolls inside itself; its first card lines up with the column. */
+.c-home-row {
+  /* The row clips its overflow, so the cards' deep ambient shadow would end in a hard line:
+     here they carry only the near layers, which fit in the row's bottom padding. */
+  --c-depth: 0 1px 1px oklch(0% 0 0 / 0.08), 0 3px 6px -2px oklch(0% 0 0 / 0.1), 0 12px 24px -10px oklch(0% 0 0 / 0.16);
+  scroll-padding-inline: 1rem;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.c-home-row::-webkit-scrollbar {
+  display: none;
+}
+@media (min-width: 1024px) {
+  .c-home-row {
+    scroll-padding-inline: 0;
+  }
+}
 /* The ground (both themes; each sets --c-ground and --c-aura): a soft vertical light pinned to
    the viewport, and over it a few huge blurred blobs. Static: the ground never moves (user,
    2026-11-17). Both sit under the content (isolation on .client-page). */

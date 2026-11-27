@@ -169,7 +169,7 @@ test("the Owner fills in Luis's profile and a Spanish-reading Client sees it on 
   const ctx = await browser.newContext({ locale: "es-US" });
   await ctx.addCookies([{ name: "lang", value: "es", url: "http://localhost:3000" }]);
   const client = await ctx.newPage();
-  await client.goto(`/b/${shop.slug}`);
+  await client.goto(`/b/${shop.slug}/book`);
   await expect(client.locator("html")).toHaveAttribute("lang", "es");
   const html = await client.content();
   expect(html).not.toContain("7185550142");

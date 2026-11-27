@@ -94,7 +94,7 @@ test("the Owner adds, edits, reorders and archives a Service", async ({ page }) 
   // With a price for the Barber (Barber prices UI comes later), Clients see it on /b.
   await sql`insert into public.barber_services (shop_id, barber_id, service_id, price_cents) values (${shop.id}, ${shop.barber}, ${fade.id}, 3500)`;
   const client = await page.context().newPage();
-  await client.goto(`/b/${shop.slug}`);
+  await client.goto(`/b/${shop.slug}/book`);
   await expect(client.getByRole("button", { name: /^Fade\b/ })).toBeVisible();
 
   // Edit to 30 min.
