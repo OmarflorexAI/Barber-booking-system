@@ -5,8 +5,11 @@
 delete from public.shops where slug = 'demo-shop';
 
 with shop as (
-  insert into public.shops (slug, name, phone, address, cancel_cutoff_minutes, manual_booking_minutes)
-  values ('demo-shop', 'Fresh Cuts Barbershop', '+17185550142', '1234 Grand Concourse, Bronx, NY', 60, 4)
+  insert into public.shops (slug, name, phone, address, cancel_cutoff_minutes, manual_booking_minutes,
+                            tagline_en, tagline_es, instagram_url)
+  values ('demo-shop', 'Fresh Cuts Barbershop', '+17185550142', '1234 Grand Concourse, Bronx, NY', 60, 4,
+          'Book your cut in under a minute', 'Reserva tu corte en menos de un minuto',
+          'https://www.instagram.com/freshcutsbarbershop')
   returning id
 ),
 barbers as (
@@ -23,15 +26,25 @@ barbers as (
   returning id, shop_id, display_name
 ),
 services as (
-  insert into public.services (shop_id, name_en, name_es, duration_min, buffer_min, sort_order)
-  select shop.id, s.en, s.es, s.dur, s.buf, s.sort
+  insert into public.services (shop_id, name_en, name_es, duration_min, buffer_min, sort_order, description_en, description_es)
+  select shop.id, s.en, s.es, s.dur, s.buf, s.sort, s.den, s.des
   from shop, (values
-    ('Haircut',           'Corte',              30, 0,  0),
-    ('Skin fade',         'Desvanecido',        45, 15, 1),
-    ('Beard trim',        'Arreglo de barba',   15, 0,  2),
-    ('Haircut + beard',   'Corte + barba',      45, 15, 3),
-    ('Kids cut (under 12)', 'Corte de niño (menor de 12)', 30, 0, 4)
-  ) as s(en, es, dur, buf, sort)
+    ('Haircut',           'Corte',              30, 0,  0,
+     'A cut with clippers and scissors, finished with a line-up.',
+     'Corte con máquina y tijera, con el contorno marcado al final.'),
+    ('Skin fade',         'Desvanecido',        45, 15, 1,
+     'Faded down to the skin on the sides and back, blended into the top.',
+     'Desvanecido hasta la piel a los lados y atrás, unido con el pelo de arriba.'),
+    ('Beard trim',        'Arreglo de barba',   15, 0,  2,
+     'Beard shaped and trimmed, with clean edges on the cheeks and neck.',
+     'Barba recortada y perfilada, con bordes limpios en mejillas y cuello.'),
+    ('Haircut + beard',   'Corte + barba',      45, 15, 3,
+     'A full haircut and a beard trim in one visit.',
+     'Corte completo y arreglo de barba en una sola visita.'),
+    ('Kids cut (under 12)', 'Corte de niño (menor de 12)', 30, 0, 4,
+     'A haircut for kids under 12.',
+     'Corte de pelo para niños menores de 12 años.')
+  ) as s(en, es, dur, buf, sort, den, des)
   returning id, shop_id, name_en
 ),
 prices as (

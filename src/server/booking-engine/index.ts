@@ -4,6 +4,7 @@ import type { ISql, Sql } from "postgres";
 import type { Locale } from "@/lib/i18n/dictionaries";
 import { normalizeEmail } from "@/lib/email";
 import { normalizePhone } from "@/lib/phone";
+import type { Accent } from "@/lib/accents";
 import { bookingWindow, computeSlots, RULES, type DayHours, type Interval } from "./availability";
 import {
   BookingError,
@@ -18,7 +19,7 @@ import {
 import { authorizeForBarber, requireOwner } from "./access";
 import { requirePro, type Plan } from "./plans";
 import { manageTokenFor } from "./manage-token";
-import { isLocalDate, localDayRange, MINUTE, timeToMinutes, toLocal, weekdayOf, type LocalDate } from "./time";
+import { addDays, isLocalDate, localDayRange, MINUTE, timeToMinutes, toLocal, weekdayOf, type LocalDate } from "./time";
 
 export * from "./errors";
 export * from "./plans";
@@ -75,7 +76,23 @@ type ShopRow = {
 };
 
 /** The public profile columns only the catalog reads (M5). */
-type ShopProfileRow = { logo_url: string | null; cover_url: string | null; about_en: string; about_es: string };
+type ShopProfileRow = {
+  logo_url: string | null;
+  cover_url: string | null;
+  about_en: string;
+  about_es: string;
+  tagline_en: string;
+  tagline_es: string;
+  accent: Accent;
+  instagram_url: string | null;
+  facebook_url: string | null;
+  tiktok_url: string | null;
+  youtube_url: string | null;
+  contact_email: string | null;
+};
+
+/** The Service columns only the catalog reads (Client home cards). */
+type ServiceCardRow = { photo_url: string | null; description_en: string; description_es: string };
 
 type ServiceRow = {
   id: string;
@@ -302,6 +319,97 @@ async function loadDay(
 }
 
 
+/** How far ahead the Client home looks for a Barber's next free time (PRD R6, R22). */
+const NEXT_FREE_DAYS = 14;
+
+/**
+ * Each Barber's earliest free start time from `now` within the next 14 local days, for any
+ * active Service they offer. Same inputs and slot rules as `loadDay` + `computeSlots`, but the
+ * schedule for the whole range is read in four queries; days are then walked in order and a
+ * Barber is settled on the first day that has a slot. Barbers with nothing free are absent.
+ */
+async function nextFreeByBarber(
+  db: Db,
+  args: {
+    shop: { id: string; timezone: string };
+    services: { id: string; duration_min: number; buffer_min: number }[];
+    offers: { barber_id: string; service_id: string; duration_override_min: number | null }[];
+    barberIds: string[];
+    now: Date;
+  },
+): Promise<Map<string, Date>> {
+  const { shop, services, offers, now } = args;
+  const result = new Map<string, Date>();
+  const ids = args.barberIds.filter((id) => offers.some((o) => o.barber_id === id));
+  if (ids.length === 0) return result;
+
+  const first = toLocal(now, shop.timezone).date;
+  const last = addDays(first, NEXT_FREE_DAYS - 1);
+  const rangeStart = localDayRange(first, shop.timezone).start;
+  const rangeEnd = localDayRange(last, shop.timezone).end;
+
+  const [hoursRows, offRows, closedRows, busyRows] = await Promise.all([
+    db<{ barber_id: string; weekday: number; start_time: string; end_time: string; break_start: string | null; break_end: string | null }[]>`
+      select barber_id, weekday, start_time::text, end_time::text, break_start::text, break_end::text
+      from public.weekly_hours where barber_id in ${db(ids)}
+    `,
+    db<{ barber_id: string; day: string }[]>`
+      select barber_id, day::text from public.barber_time_off
+      where barber_id in ${db(ids)} and day between ${first}::date and ${last}::date
+    `,
+    db<{ day: string }[]>`
+      select day::text from public.shop_closed_days
+      where shop_id = ${shop.id} and day between ${first}::date and ${last}::date
+    `,
+    db<{ barber_id: string; starts_at: Date; blocked_until: Date }[]>`
+      select barber_id, starts_at, blocked_until from public.bookings
+      where barber_id in ${db(ids)} and status <> 'cancelled'
+        and starts_at < ${rangeEnd} and blocked_until > ${rangeStart}
+    `,
+  ]);
+
+  const closed = new Set(closedRows.map((r) => r.day));
+  const off = new Set(offRows.map((r) => `${r.barber_id}|${r.day}`));
+  const serviceById = new Map(services.map((s) => [s.id, s]));
+
+  for (let i = 0; i < NEXT_FREE_DAYS && result.size < ids.length; i++) {
+    const date = addDays(first, i);
+    const weekday = weekdayOf(date);
+    for (const barberId of ids) {
+      if (result.has(barberId) || closed.has(date) || off.has(`${barberId}|${date}`)) continue;
+      const h = hoursRows.find((r) => r.barber_id === barberId && r.weekday === weekday);
+      if (!h) continue;
+      const hours: DayHours = {
+        start: timeToMinutes(h.start_time),
+        end: timeToMinutes(h.end_time),
+        breakStart: h.break_start ? timeToMinutes(h.break_start) : null,
+        breakEnd: h.break_end ? timeToMinutes(h.break_end) : null,
+      };
+      const busy: Interval[] = busyRows
+        .filter((b) => b.barber_id === barberId)
+        .map((b) => ({ start: b.starts_at, end: b.blocked_until }));
+      let earliest: Date | null = null;
+      for (const o of offers) {
+        const service = o.barber_id === barberId ? serviceById.get(o.service_id) : undefined;
+        if (!service) continue;
+        const [slot] = computeSlots({
+          date,
+          tz: shop.timezone,
+          hours,
+          dayOff: false,
+          durationMin: o.duration_override_min ?? service.duration_min,
+          bufferMin: service.buffer_min,
+          busy,
+          now,
+        });
+        if (slot && (!earliest || slot < earliest)) earliest = slot;
+      }
+      if (earliest) result.set(barberId, earliest);
+    }
+  }
+  return result;
+}
+
 function assertDate(date: string): asserts date is LocalDate {
   if (!isLocalDate(date)) throw invalid("Invalid date");
 }
@@ -312,15 +420,17 @@ export function createBookingEngine(sql: Sql, opts: { manageLinkSecret: string }
   /** Shop page data: Services with "from" prices and Barbers with profiles. No business rules here beyond pricing. */
   async function getShopCatalog(slug: string, now: Date) {
     const [shop] = await sql<(ShopRow & ShopProfileRow)[]>`
-      select id, slug, name, phone, address, logo_url, cover_url, about_en, about_es, timezone, cancel_cutoff_minutes, status,
-             payment_account_id, plan, (sms_enabled and plan = 'pro') as sms_enabled, (payments_enabled and plan = 'pro') as payments_enabled
+      select id, slug, name, phone, address, logo_url, cover_url, about_en, about_es,
+             tagline_en, tagline_es, accent, instagram_url, facebook_url, tiktok_url, youtube_url, contact_email,
+             timezone, cancel_cutoff_minutes, status, payment_account_id, plan, (sms_enabled and plan = 'pro') as sms_enabled, (payments_enabled and plan = 'pro') as payments_enabled
       from public.shops where slug = ${slug} and status = 'active'
     `;
     if (!shop) return null;
 
     const [services, barbers, gallery, offers] = await Promise.all([
-      sql<ServiceRow[]>`
-        select id, name_en, name_es, duration_min, buffer_min, active from public.services
+      sql<(ServiceRow & ServiceCardRow)[]>`
+        select id, name_en, name_es, duration_min, buffer_min, active, photo_url, description_en, description_es
+        from public.services
         where shop_id = ${shop.id} and active order by sort_order, name_en
       `,
       sql<{ id: string; display_name: string; bio: string; bio_es: string; instagram: string | null; photo_url: string | null; specialties: string[] }[]>`
@@ -340,6 +450,16 @@ export function createBookingEngine(sql: Sql, opts: { manageLinkSecret: string }
       `,
     ]);
 
+    // Only active Services count: an offer of an inactive Service cannot be booked.
+    const activeOffers = offers.filter((o) => services.some((s) => s.id === o.service_id));
+    const nextFree = await nextFreeByBarber(sql, {
+      shop,
+      services,
+      offers: activeOffers,
+      barberIds: barbers.map((b) => b.id),
+      now,
+    });
+
     return {
       shop: {
         id: shop.id,
@@ -351,6 +471,14 @@ export function createBookingEngine(sql: Sql, opts: { manageLinkSecret: string }
         coverUrl: shop.cover_url,
         aboutEn: shop.about_en,
         aboutEs: shop.about_es,
+        taglineEn: shop.tagline_en,
+        taglineEs: shop.tagline_es,
+        accent: shop.accent,
+        instagramUrl: shop.instagram_url,
+        facebookUrl: shop.facebook_url,
+        tiktokUrl: shop.tiktok_url,
+        youtubeUrl: shop.youtube_url,
+        contactEmail: shop.contact_email,
         timezone: shop.timezone,
         cancelCutoffMinutes: shop.cancel_cutoff_minutes,
         /** Free Shops: always false (online card payments are Pro). */
@@ -370,6 +498,9 @@ export function createBookingEngine(sql: Sql, opts: { manageLinkSecret: string }
             id: s.id,
             nameEn: s.name_en,
             nameEs: s.name_es,
+            descriptionEn: s.description_en,
+            descriptionEs: s.description_es,
+            photoUrl: s.photo_url,
             durationMin: s.duration_min,
             fromPriceCents: cheapest.priceCents,
             regularPriceCents: cheapest.regularPriceCents,
@@ -387,6 +518,8 @@ export function createBookingEngine(sql: Sql, opts: { manageLinkSecret: string }
         photoUrl: b.photo_url,
         specialties: b.specialties,
         gallery: gallery.filter((g) => g.barber_id === b.id).map((g) => g.url),
+        /** Earliest free start (ISO) in the next 14 local days for any Service this Barber offers, or null. */
+        nextFreeAt: nextFree.get(b.id)?.toISOString() ?? null,
         services: Object.fromEntries(
           offers
             .filter((o) => o.barber_id === b.id)
