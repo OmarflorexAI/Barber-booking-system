@@ -1,6 +1,6 @@
 # Progress: Barber Master (booking system)
 
-Last updated: 2026-11-27. Simplified flow steps 1, 2, 3 (Owner Home) and 6 are done; steps 3 and the reference restyle of four pages are not committed yet (details below).
+Last updated: 2026-11-27. Simplified flow steps 1, 2, 3 (Owner Home) and 6 are done, and four pages were restyled to the user's references (committed `6cd2a2f`, `b244fe0`, `ff8b0ab`; not pushed).
 
 **Step 3, Owner Home: DONE 2026-11-27 (QA 9/9 PASS), on `/app/day` (step 4 renames the tabs).**
 - Data: migration `20261127090000_booking_paid_with.sql` (applied to dev) adds `bookings.paid_with` (cash/zelle/card, only when status = 'arrived'). Engine: `setAttendance(..., paidWith?)` (online-paid is always card), new `setPaidWith`, undo/cancel/removeWalkIn clear it. Actions `setAttendanceAction(id, status, paidWith?)`, `setPaidWithAction`. Pure `summarizeDay` in `src/app/app/day/summary.ts`.
@@ -9,7 +9,7 @@ Last updated: 2026-11-27. Simplified flow steps 1, 2, 3 (Owner Home) and 6 are d
 - Rules chosen (user can change): an online-paid Booking counts as Card in Earned as soon as it's paid, even if still upcoming or a no-show (the money is in); Confirmed includes Done; the Earned card sits under the tiles (beside them on desktop).
 - Low, open: a Done row with `paid_with='card'` that is later refunded would still count (can't happen today: refunds come from cancel, which clears it).
 
-**Reference restyle 2026-11-27 (user: "follow the reference images", QA PASS on all four pages, not committed yet).** The user rejected step 6's hero (a framed screenshot still read as "the phone") and asked that their three mockups shape every page, keeping the Apple feel. Answers: references shape the landing, Client home, booking and Owner Home; the landing hero is a photo with no device; the mockups' colors win (colored status tiles, red buttons, soft glows). Recorded in DESIGN.md ("Reversed by the user 2026-11-27"). References saved (gitignored) in `.impeccable/review/refs/ref-{owner-home,booking,client-home}.jpg`.
+**Reference restyle 2026-11-27 (user: "follow the reference images", QA PASS on all four pages, committed `b244fe0`).** The user rejected step 6's hero (a framed screenshot still read as "the phone") and asked that their three mockups shape every page, keeping the Apple feel. Answers: references shape the landing, Client home, booking and Owner Home; the landing hero is a photo with no device; the mockups' colors win (colored status tiles, red buttons, soft glows). Recorded in DESIGN.md ("Reversed by the user 2026-11-27"). References saved (gitignored) in `.impeccable/review/refs/ref-{owner-home,booking,client-home}.jpg`.
 - Landing hero: full-bleed `pricing-red-chairs.webp`, centered headline, red CTA, 4-step glass strip; Velaris/WidePanel/Shot gone from the hero.
 - Client home: dark photo hero (textured fallback), 4-step strip, tall Barber photo cards, haircut photo tiles, shared `shop-footer.tsx`. Still no ratings and no bottom bar.
 - Booking: step indicator, chosen Barber/Service cards, date + time cards, green summary card, "Add a note" row, "Confirm my booking" (the time left the button label).
