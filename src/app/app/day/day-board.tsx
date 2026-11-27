@@ -199,6 +199,7 @@ function ListRow({ row, now, locale, barberName, onOpen }: { row: DayRow; now: n
         <span className="truncate text-sm text-muted">
           {row.service} · <span className="font-mono tabular-nums">{d.min(row.durationMin)}</span>
         </span>
+        {row.note && <span className="truncate text-sm italic text-muted">{row.note}</span>}
         {barberName && <span className="truncate text-sm text-muted">{barberName}</span>}
         <span className="mt-1.5 flex flex-wrap gap-1.5">
           <RowTags row={row} locale={locale} />
@@ -234,6 +235,7 @@ function CellRow({ row, now, locale, onOpen }: { row: DayRow; now: number; local
       <span className="truncate text-sm text-muted">
         {row.service} · <span className="font-mono tabular-nums">{d.min(row.durationMin)}</span>
       </span>
+      {row.note && <span className="truncate text-sm italic text-muted">{row.note}</span>}
       <span className="mt-1 flex flex-wrap gap-1.5">
         <RowTags row={row} locale={locale} />
       </span>
