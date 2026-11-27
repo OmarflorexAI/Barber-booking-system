@@ -3,7 +3,7 @@
 const en = {
   metaTitle: "Barber Master: online booking for your barbershop",
   metaDescription:
-    "Clients book from your link or the QR at the counter. Your barbers get an alert instead of a phone call. We set it all up for you, in Spanish and English. First month free.",
+    "Clients scan the QR code on your counter and book on one screen, with no app and no account. Your barber gets an alert instead of a phone call. We set it up with you, and the first month is free.",
   staffSignIn: "Staff sign in",
   skipLink: "Skip to content",
 
@@ -16,134 +16,85 @@ const en = {
 
   heroTitle: "Stop answering the phone in the middle of a cut.",
   heroBody:
-    "Clients book from your link or the QR code at the counter. Your barbers get an alert on their phone or by email. We set it all up for you, in Spanish and English, and the first month is free.",
+    "Clients scan the QR code on your counter and book on their phone. Your barber gets an alert. We set it up with you, and the first month is free.",
+  heroCta: "Get your free month",
+  heroHow: "See how it works",
 
-  // The interactive phone in the hero: a pretend booking at the demo shop (nothing is saved).
-  heroPhone: {
-    label: "Try the booking page",
-    shop: "Fresh Cuts Barbershop",
-    address: "1234 Grand Concourse, Bronx, NY",
-    chooseService: "Choose a service",
-    from: "from",
-    services: [
-      { name: "Haircut", min: 30, price: 30, was: 0, special: "" },
-      { name: "Skin fade", min: 45, price: 35, was: 0, special: "" },
-      { name: "Beard trim", min: 15, price: 15, was: 0, special: "" },
-      { name: "Haircut + beard", min: 45, price: 35, was: 40, special: "Weekday special" },
-      { name: "Kids cut (under 12)", min: 30, price: 20, was: 0, special: "" },
-    ],
-    back: "Back",
-    chooseBarber: "Choose a barber",
-    anyBarber: "Any available barber",
-    anyBarberHint: "First free chair",
-    barbers: ["Carlos", "Dre", "Maya", "Luis"],
-    pickTime: "Pick a time",
-    dateLocale: "en-US", // the day strip's weekday and date names (the dates themselves come from the clock)
-    times: ["10:00 AM", "10:30 AM", "11:00 AM", "11:30 AM", "1:00 PM", "1:30 PM", "2:00 PM", "2:30 PM", "3:00 PM", "3:30 PM", "4:00 PM", "4:30 PM"],
-    taken: [1, 4, 5, 9],
-    noTimes: "No free times this day",
-    bookedTitle: "You're booked",
-    bookedWith: "with",
-    bookedAt: "at",
-    bookedNote: "We'll text you a reminder 2 hours before, with a link to change or cancel.",
-    again: "Book another",
+  // The real screenshots of the demo Shop's Client pages (public/landing/shots, `npm run landing:shots`).
+  shots: {
+    home: "Fresh Cuts Barbershop's booking page on a phone: a Book your cut button, the shop's barbers with who is available today, and its haircuts.",
+    book: "The one-screen booking: barber Dre and a 30-minute haircut for $30 are chosen, a day is picked in the row of days and the first free time in the grid below.",
+    done: "The done screen: a check mark over “You're booked”, the haircut with Dre, the day and time, the price, the shop's address, and an Add to calendar button.",
+    heroCaption: "Fresh Cuts Barbershop, our demo shop, as your clients see it.",
+    bookCaption: "Pick a time",
+    doneCaption: "Booked",
   },
 
-  // The "why" block under the hero.
+  // Why it matters, with the things that work today under it.
   whyTitle: "Every call stops a cut.",
   whyLead: "Right now your bookings are all over the place.",
-  whyBody: [
-    "They come in by phone, by WhatsApp, in Instagram DMs and in the notebook by the register. Every call means a barber stops mid-cut, puts the clippers down and checks who's free. The client in the chair waits while they do.",
-    "When someone doesn't show, nobody finds out until the chair is already empty. At the end of the week, it's hard to say how many bookings really came in. Barber Master gives every booking one place to land.",
-  ],
-
-  // The bordered grid of things that work today.
+  whyBody:
+    "They come in by phone, by WhatsApp, in Instagram DMs and in the notebook by the register. Every call means a barber puts the clippers down to check who's free, while the client in the chair waits. Barber Master gives every booking one place to land.",
   factsLabel: "What works today",
   facts: [
     "No app or account for your clients",
-    "English and Español on every screen",
-    "Clients pay online or at the shop",
-    "“Any available barber” gives the first free chair",
-    "Walk-ins go on the same day view",
+    "English and Español on every client screen",
+    "Clients add the booking to their calendar",
+    "“Any available barber” books a free barber and spreads the work evenly",
+    "Walk-ins go on the same day as bookings",
     "Your client list stays yours. Export it any time.",
   ],
 
-  howTitle: "From booking to reminder, without a call",
-  howBody: "Every booking follows the same three steps, so nobody has to pick up the phone.",
+  howTitle: "From the counter to the chair",
+  howBody: "Four steps, and nobody has to pick up the phone.",
   how: [
-    { title: "The client books in under a minute", body: "From your link or the QR at the counter. They pick the service, the barber and a free time. No app, no account." },
-    { title: "The barber gets an alert", body: "On Telegram or by email, once they're connected. Nobody has to pick up the phone to know the schedule." },
-    { title: "The client gets a reminder", body: "A text 2 hours before, with a link to cancel or change the time, so the chair doesn't sit empty." },
+    {
+      title: "Put your QR code on the counter",
+      body: "Your shop gets its own booking link and a QR code to print. Put it by the register, on the mirror and in your Instagram bio.",
+    },
+    {
+      title: "Clients book on one screen",
+      body: "They scan it and see your barbers and haircuts. They pick a time and confirm, with no app and no account.",
+    },
+    {
+      title: "Your barber gets an alert",
+      body: "A message for every new, moved or cancelled booking: who's coming, for which haircut, and when.",
+    },
+    {
+      title: "You see the whole day",
+      body: "Every booking and walk-in on one screen, with the barber, the haircut and the price. Mark who arrived, and see each week's numbers on the Dashboard.",
+    },
   ],
-  // The small UI cards over the how-it-works photos (example data).
-  howStage: {
-    service: "Skin fade",
-    serviceMeta: "45 min · $35",
-    barber: "With Dre · Thursday",
-    times: ["3:00 PM", "3:30 PM", "4:00 PM", "4:30 PM", "5:00 PM", "5:30 PM"],
-    picked: 2,
-    taken: [1, 4],
-    booked: "Booked · Thu 4:00 PM",
-    alertFrom: "Barber Master",
-    alertWhen: "now",
-    alertTitle: "New booking",
-    alertBody: "Marcus · Skin fade · Thu 4:00 PM",
-    dayTitle: "Dre's Thursday",
-    day: [
-      { time: "2:30 PM", who: "Luis · Fade" },
-      { time: "4:00 PM", who: "Marcus · Skin fade", isNew: true },
-      { time: "5:00 PM", who: "Kevin · Beard trim" },
-    ],
-    newBadge: "New",
-    textFrom: "Fresh Cuts Barbershop",
-    text: "Hi Marcus, your skin fade with Dre is today at 4:00 PM. Change or cancel here: fc.bm/m/8k2",
-    textSent: "Sent 2:00 PM, 2 hours before",
-    textActions: ["Change time", "Cancel"],
-  },
 
-  setupTitle: "We set it up for you",
-  setupBody: "You don't have to learn software. We come to the shop and do it with you.",
-  setupCards: [
-    { title: "We come to your shop", steps: [0, 1] },
-    { title: "Your link works the same day", steps: [2, 3] },
-  ],
-  setup: [
-    "We visit the shop and add your services, prices, barbers and hours.",
-    "We bring over your client list from your phone or notebook.",
-    "You get your booking link and a QR code for the counter and the mirror.",
-    "We show your barbers how their booking alerts work, in 10 minutes.",
-  ],
+  // Setup and the first month, as one timeline.
+  setupTitle: "We set it up with you. The first month is free.",
+  setupBody: "One visit to your shop, then a month to see it work. Nothing to install and nothing to pay.",
   setupSupport: "When something doesn't work, you text a real person who answers, in Spanish or English.",
-
-  // The first-month timeline.
-  monthPill: "Your first month",
-  monthTitle: "How your first month works",
-  monthBody: "One visit to set it up, then a month to see it work in your shop. Nothing to install and nothing to pay.",
   monthStart: "Starts here",
   month: [
     {
       when: "Day 1",
-      title: "Setup & go-live",
-      body: "We come to your shop and set it up with you: services, prices, barbers and hours. Your booking link and the QR code for the counter work before we leave.",
-      tags: ["Setup visit", "Your booking link", "QR code for the counter"],
+      title: "Setup visit",
+      body: "We come to your shop and add your services, prices, barbers and hours with you. Your booking link and QR code work before we leave.",
+      tags: ["Setup visit", "Your booking link", "QR code to print"],
     },
     {
       when: "Week 1",
-      title: "Launch & first bookings",
-      body: "Share the link on Instagram and WhatsApp and put the QR by the mirror. Clients pick a barber and a time on their phone, with no account and no app.",
-      tags: ["Link on Instagram & WhatsApp", "No account for clients", "Every booking on Today"],
+      title: "First bookings",
+      body: "Put the QR code on the counter and the link on Instagram and WhatsApp. Clients pick a barber and a time on their phone.",
+      tags: ["Link on Instagram & WhatsApp", "No account for clients", "Alerts to your barbers"],
     },
     {
       when: "Weeks 2–3",
-      title: "Routine & fewer calls",
-      body: "As your regulars get used to the link, fewer of them tend to call to book. You run the day from one screen: bookings, walk-ins, arrivals and no-shows.",
-      tags: ["Walk-ins on the same day", "Arrived or no-show in one tap", "The week's bookings at a glance"],
+      title: "Your day on one screen",
+      body: "Online bookings and walk-ins land on the same day view, so nobody gets a time that's already taken.",
+      tags: ["Walk-ins on the same day", "Arrived or no-show", "A short email every morning"],
     },
     {
       when: "Day 30",
-      title: "Review & decide",
-      body: "Your Dashboard shows the month: bookings, walk-ins and time saved. Keep going at $50 a month, with no contract. Or stop, and take your client list with you.",
-      tags: ["Your month on the Dashboard", "No contract", "Your client list stays yours"],
+      title: "Keep it or stop",
+      body: "Your Dashboard shows each week's bookings, walk-ins and no-shows. Keep going at $50 a month, with no contract. Or stop, and take your client list with you.",
+      tags: ["Your weeks on the Dashboard", "No contract", "Your client list stays yours"],
     },
   ],
 
@@ -156,8 +107,8 @@ const en = {
       items: [
         "Setup visit at your shop",
         "Your booking link and QR code",
-        "Online payments for your clients",
-        "Each barber's bookings sent to their phone",
+        "An alert to each barber for every booking",
+        "Your day and your weeks in one place",
         "A short email for the owner every morning",
       ],
     },
@@ -166,7 +117,6 @@ const en = {
       price: "$50 a month",
       items: [
         "Everything keeps working, just like month one",
-        "Each client gets a text 2 hours before",
         "A real person answers, in Spanish or English",
         "No contract, cancel anytime",
         "Your client list stays yours if you leave",
@@ -176,9 +126,9 @@ const en = {
 
   faqTitle: "Questions owners ask",
   faq: [
-    { q: "Do my clients need to download an app?", a: "No. They open a link or scan the QR code and book in their phone's browser. No account, no password." },
-    { q: "Do I need a card reader?", a: "No. Clients who pay online pay on a secure page and the money goes to your account. Everyone else pays at the shop like today." },
-    { q: "What about walk-ins?", a: "Keep taking them. Add them from the day screen in two taps, so online clients never get a time that's already taken." },
+    { q: "Do my clients need to download an app?", a: "No. They scan the QR code or open your link and book in their phone's browser. No account, no password." },
+    { q: "Do I need a card reader?", a: "No. Clients can pay at the shop, the way they do today." },
+    { q: "What about walk-ins?", a: "Keep taking them. Add them on the day screen, so online clients never get a time that's already taken." },
     {
       q: "How much is it after the free month?",
       a: "$50 a month. There's no contract: you can cancel anytime, and you take your client list with you.",

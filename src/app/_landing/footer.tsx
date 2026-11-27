@@ -5,7 +5,7 @@ import type { SectionProps } from "./types";
 import { CONTACT_ID, Container, focusRing } from "./ui";
 
 const base = `group inline-flex min-h-11 items-center rounded-md text-sm transition-colors duration-200 motion-reduce:transition-none ${focusRing}`;
-const link = `${base} text-muted-foreground hover:text-foreground focus-visible:text-foreground`;
+const link = `${base} min-w-11 text-muted-foreground hover:text-foreground focus-visible:text-foreground`;
 /** A 1px underline that draws in from the left on hover and focus (transform only; instant with reduced motion). */
 const drawn =
   "relative after:pointer-events-none after:absolute after:inset-x-0 after:-bottom-1 after:h-px after:origin-left after:scale-x-0 after:bg-current after:transition-transform after:duration-300 after:ease-out group-hover:after:scale-x-100 group-focus-visible:after:scale-x-100 motion-reduce:after:transition-none";

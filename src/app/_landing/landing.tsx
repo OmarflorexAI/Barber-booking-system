@@ -4,9 +4,7 @@ import { landingText as t } from "@/lib/i18n/landing";
 import { SITE_URL } from "@/lib/site";
 import { Velaris } from "@/components/ui/velaris";
 import { Contact } from "./contact";
-import { Facts } from "./facts";
 import { Faq } from "./faq";
-import { FirstMonth } from "./first-month";
 import { Footer } from "./footer";
 import { Hero } from "./hero";
 import { HowItWorks } from "./how";
@@ -71,7 +69,7 @@ function JsonLd() {
  * (and back in).
  * Per section, not one box around the whole page: React names only the boundaries on screen,
  * so the browser snapshots the one or two sections in view instead of the full landing.
- * The nav names its own layers (nav.tsx); the phone's screens are nested and stay put.
+ * The nav names its own layers (nav.tsx).
  */
 function Swap({ children }: { children: ReactNode }) {
   return (
@@ -113,16 +111,10 @@ export function Landing() {
           <Why {...props} />
         </Swap>
         <Swap>
-          <Facts {...props} />
-        </Swap>
-        <Swap>
           <HowItWorks {...props} />
         </Swap>
         <Swap>
           <Setup {...props} />
-        </Swap>
-        <Swap>
-          <FirstMonth {...props} />
         </Swap>
         <Swap>
           <Pricing {...props} />

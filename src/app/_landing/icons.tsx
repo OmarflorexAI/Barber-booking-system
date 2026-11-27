@@ -37,11 +37,11 @@ export const LanguagesIcon = (p: P) => (
   </Icon>
 );
 
-/** A card and a bill: online or in person. */
-export const PayIcon = (p: P) => (
+/** A calendar page with a check: the booking on the Client's calendar. */
+export const CalendarIcon = (p: P) => (
   <Icon {...p}>
-    <rect x="2.75" y="5.75" width="18.5" height="12.5" rx="2" />
-    <path d="M2.75 9.75h18.5M6.5 14.5h3" />
+    <rect x="3.75" y="4.75" width="16.5" height="15.5" rx="2" />
+    <path d="M3.75 9.25h16.5M8 2.75v3.5M16 2.75v3.5M9.25 14.75l2 2 3.75-4" />
   </Icon>
 );
 
@@ -66,25 +66,6 @@ export const ExportIcon = (p: P) => (
   <Icon {...p}>
     <path d="M4.75 6.75h9.5M4.75 11.25h9.5M4.75 15.75h5.5" />
     <path d="M17.75 13.25v7M15 17.5l2.75 2.75 2.75-2.75" />
-  </Icon>
-);
-
-/** A storefront awning: we come to your shop. */
-export const ShopIcon = (p: P) => (
-  <Icon {...p}>
-    <path d="M3.75 9.25 5.25 3.75h13.5l1.5 5.5" />
-    <path d="M3.75 9.25a2.75 2.75 0 0 0 5.5 0 2.75 2.75 0 0 0 5.5 0 2.75 2.75 0 0 0 5.5 0" />
-    <path d="M5.25 11.75v8.5h13.5v-8.5M10 20.25v-4.5h4v4.5" />
-  </Icon>
-);
-
-/** A QR code: your link at the counter. */
-export const QrIcon = (p: P) => (
-  <Icon {...p}>
-    <rect x="3.75" y="3.75" width="6" height="6" rx="1" />
-    <rect x="14.25" y="3.75" width="6" height="6" rx="1" />
-    <rect x="3.75" y="14.25" width="6" height="6" rx="1" />
-    <path d="M14.25 14.25h2.5v2.5M20.25 14.25v.01M14.25 20.25h.01M17.5 20.25h2.75v-3" />
   </Icon>
 );
 

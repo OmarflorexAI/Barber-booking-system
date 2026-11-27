@@ -122,7 +122,7 @@ components:
 
 **Creative North Star: "The Shop After Hours"**
 
-A calm, near-black page lit like a barbershop after closing: grayscale ground, near-white ink, hairline borders, and dimmed photographs of real shops sitting behind small dark product cards. Nothing on the page asks for attention except the one thing that is alive, a small barber-red dot. The page sells by showing the product working (an interactive booking phone, the alert, the reminder), so the visual system stays quiet around those depictions and lets them carry the proof.
+A calm, near-black page lit like a barbershop after closing: grayscale ground, near-white ink, hairline borders, and dimmed photographs of real shops. Nothing on the page asks for attention except the one thing that is alive, a small barber-red dot. The page sells by showing the real product: screenshots of the demo Shop's Client pages (`demo-shop`, the home in the hero, the one-screen booking and its Done screen under How it works), made by `npm run landing:shots`. What the Barber and the Owner get is told in words only (the Owner screens are being redesigned). The visual system stays quiet around those screenshots and lets them carry the proof.
 
 The world is the Cocoon template's grayscale grammar (MIT, rebuilt in React and Tailwind v4, never copied in), pinned by the user, plus one accent. It is a one-column, generous, Persuade-mode system: a 1024px reading column, wide 1152px panels that open to the full window on scroll, white pill actions, rounded-2xl black cards. All motion is paint-only (opacity, translate, clip) so layout never moves, and every effect has a resting final state for reduced motion, no scroll-timeline support, or no JS.
 
@@ -141,11 +141,11 @@ This document records the shipped landing (`/`), the legal pages (`/privacy`, `/
 A strictly achromatic dark ramp with a single warm red that only ever means "live". The one "done" colour is the Client pages' green check, never a landing token.
 
 ### Primary
-- **Barber Red** (`barber-red`): the pivot of the scissors mark, the pulsing "Today" dot on the first-month timeline, the "new" dot in the Barber alert card, and nothing else (the booked check is green, not red). 5.2:1 on the ground, so it would hold as text, but it is used as a signal fill, never as a button, link or heading color.
+- **Barber Red** (`barber-red`): the pivot of the scissors mark, the pulsing "Starts here" dot on the setup timeline, and nothing else on the landing (the screenshots show the demo Shop's own accent; that is the product, not a landing token). 5.2:1 on the ground, so it would hold as text, but it is used as a signal fill, never as a button, link or heading color.
 
 ### Neutral
 - **Closing-Time Black** (`ground`): the page ground everywhere inside `.landing`, also painted onto `html`/`body` so overscroll never flashes paper. Also the fill of mini cards and form fields.
-- **Pure Black** (`pure-black`): the floating cards on photo panels (setup, pricing, contact) and the photo panels' base under dimmed images. One step below the ground, so cards read as cut-outs on photos.
+- **Pure Black** (`pure-black`): the floating cards on photo panels (pricing, contact) and the photo panels' base under dimmed images. One step below the ground, so cards read as cut-outs on photos.
 - **Back-Room Panel** (`panel`): reading-page contact box, hover fill of the mobile menu button.
 - **Raised Chrome** (`raised`): the highlighted "new" row and the text bubble inside product cards, the form's error notice.
 - **Hairline** (`hairline`): every border in `.landing` by default (set in the base layer), section dividers, the facts grid's 1px gaps, the header's scrolled underline.
@@ -153,9 +153,9 @@ A strictly achromatic dark ramp with a single warm red that only ever means "liv
 - **Barber-Cape White** (`ink`): primary text, focus ring, selection fill (with ground text).
 - **Pure White** (`pure-white`): the primary pill's fill, headings set on photos, check marks on pricing cards.
 
-On photos and over cards, white is used at fixed alphas rather than new tokens: `/80` for body on photos, `/30` for pill and link-underline strokes, `/25` for hovered field borders and the error notice, `/15` for the phone caption, `/10` for borders inside dark cards.
+On photos and over cards, white is used at fixed alphas rather than new tokens: `/80` for body on photos and the screenshot captions, `/30` for pill and link-underline strokes, `/25` for hovered field borders and the error notice, `/14` for the screenshots' inner rim, `/10` for borders inside dark cards.
 
-Product depictions (the hero phone's screens) show the real Client booking page in its own current light palette. They are pictures of the product, not landing tokens.
+Product depictions are real screenshots (`shot.tsx`, `public/landing/shots/`): the Client pages at Pixel 7 size in their **dark** theme, so they sit on the near-black page. AVIF and WebP with a JPEG fallback, 400 and 800px wide; only the hero's loads eagerly. They are pictures of the product, not landing tokens: re-run `npm run landing:shots` when the Client pages change.
 
 ### Named Rules
 **The Live Signal Rule.** Barber red marks only something alive: the pivot, a pulsing live dot, a "new" dot, the now line. A confirmed state (the booked check) is green (`--c-success`), never red. Never a button, link, heading, border, error or decoration. If it isn't a status, it is grayscale.
@@ -178,7 +178,7 @@ Sizes step up at breakpoints rather than fluidly; the frontmatter holds the phon
 
 - **Display** (500, 2.25rem / 3rem at 640px / 3.75rem at 1024px, 1.08, -0.035em, balanced): the one h1 per page. The legal pages use the same weight and tracking at up to 3rem; the 404 sets two languages stacked at 1.875rem to 3rem, line-height 1.12.
 - **Headline** (600, 1.875rem / 2.25rem at 640px, 1.1, -0.03em): section h2s. Pricing's price line ("Free") uses this voice at 2.25rem with room reserved for two lines so card dividers align.
-- **Title** (600, 1.5rem / 1.875rem at 640px, 1.15, -0.025em): How-it-works step titles. Smaller card titles use 1.125rem semibold at -0.02em; legal h2s 1.25rem to 1.5rem semibold at -0.015em.
+- **Title** (600, 1.25rem / 1.5rem at 640px, 1.375, -0.015em): How-it-works step titles and the setup timeline's step titles (1.25rem). Smaller card titles use 1.125rem semibold at -0.02em; legal h2s 1.25rem to 1.5rem semibold at -0.015em.
 - **Body lead** (400, 1.125rem, 1.625): the hero subline, Why's lead (in ink, medium), contact intro.
 - **Body** (400, 1rem, 1.625, `muted-ink`): section copy, kept to 48 to 65ch. Legal reading text runs 1.7 line-height at ink/80, inside a 68ch article.
 - **Label** (500, 0.875rem): buttons, nav links, form labels, timeline "when" lines.
@@ -194,9 +194,9 @@ Sizes step up at breakpoints rather than fluidly; the frontmatter holds the phon
 A centered 1024px column (`max-w-5xl`) with 24px gutters holds text, nav and footer. Wide panels run on a separate 1152px column with a 16px pad (24px from 640px). Section rhythm is viewport-aware: compact bands use `calc(24px + 4vh)` top and bottom, major sections `calc(48px + 8vh)`. Anchor targets carry `scroll-mt-20` so the sticky header never covers a heading.
 
 Recurring arrangements, all from the template's one-page grammar:
-- **1/3 + 2/3 split:** heading in the first column, content in the other two (Why, FAQ, setup and pricing on photos where the two cards take the second and third thirds at the same size, rows aligned by subgrid; from 768 to 1023px the heading spans the width with the cards side by side below).
-- **Zigzag rows:** text and a photo panel side by side from 1024px, the middle row flipped; text first in the DOM and on phones.
-- **Bordered grid:** 2 columns on phones, 3 from 768px, hairlines drawn by 1px gaps over the border color.
+- **1/3 + 2/3 split:** heading in the first column, content in the other two (Why, FAQ, and pricing on its photo where the two cards take the second and third thirds at the same size, rows aligned by subgrid; from 768 to 1023px the heading spans the width with the cards side by side below).
+- **Steps beside proof:** How it works is a ruled, numbered list of four steps with a black photo panel beside it from 1024px (sticky), under it on phones, holding two screenshots offset in height.
+- **Bordered grid:** 2 columns on phones, 3 from 768px, hairlines drawn by 1px gaps over the border color (the six facts, inside the Why section).
 - **Sticky-heading timeline:** the heading column sticks at 128px from the top from 768px while the timeline scrolls.
 - **Centered card:** the contact form in a 672px card.
 
@@ -209,18 +209,18 @@ Breakpoints are Tailwind's (640, 768, 1024) plus a 400px step for the pill label
 
 ## Elevation & Depth
 
-The system is flat and tonal, lifted off pure black but kept dark (user, 2026-11-15): ground oklch 13%, band 15.5%, panel 17%, raised 21%, hairline 28%. Sections are separated by tone, never by a full-width line: `.l-band` rises from the ground to the band tone and back over 160px at each end, the footer is its own flat surface one step below the ground (`.l-foot`, oklch 10%) under one white/10 hairline, with no fade into it (user, 2026-11-16); photo panels keep their own straight edges and are never faded or masked. Cards on photos are panel-toned with a white/14 hairline, white/24 along the top. Two glass surfaces: the header capsule (ground at about 66 to 70%, blur 24px, saturate 1.7, the backdrop dimmed so links keep 4.5:1 over the white hero phone; a rim brightest at the top left and a glint 1px inside) and formerly the contact card, which is now solid (user, 2026-11-16: only the background moves): opaque panel tone, no blur, an opaque rim rising along the top, inner top highlight and bottom shade, only a 200ms rim brighten on focus-within. Every FAQ text is white. FAQ and Contact share one Velaris band (`src/components/ui/velaris.tsx`): a slow WebGL noise gradient in dark graphite and steel only (no red; user, 2026-11-15), reading `--l-bg` so its top edge fades into the ground while its bottom stops on a straight edge above the footer, pattern anchored to the top and canvas height stepped so opening a FAQ answer never redraws or flashes it, its WebGL context released off-screen (`releaseOffscreen`); the same gradient fills the hero panel behind the phone (`.hero-velaris`, panel tone, a CSS gradient until the canvas draws; the old drifting glow circles are gone, user 2026-11-16), still under reduced motion, a CSS gradient without WebGL. It is the section background only, never inside a card. Photos are darkened by top-down black gradients or held at 55% opacity on black.
+The system is flat and tonal, lifted off pure black but kept dark (user, 2026-11-15): ground oklch 13%, band 15.5%, panel 17%, raised 21%, hairline 28%. Sections are separated by tone, never by a full-width line: `.l-band` rises from the ground to the band tone and back over 160px at each end, the footer is its own flat surface one step below the ground (`.l-foot`, oklch 10%) under one white/10 hairline, with no fade into it (user, 2026-11-16); photo panels keep their own straight edges and are never faded or masked. Cards on photos are panel-toned with a white/14 hairline, white/24 along the top. Two glass surfaces: the header capsule (ground at about 66 to 70%, blur 24px, saturate 1.7, the backdrop dimmed so links keep 4.5:1 over bright screenshots; a rim brightest at the top left and a glint 1px inside) and formerly the contact card, which is now solid (user, 2026-11-16: only the background moves): opaque panel tone, no blur, an opaque rim rising along the top, inner top highlight and bottom shade, only a 200ms rim brighten on focus-within. Every FAQ text is white. FAQ and Contact share one Velaris band (`src/components/ui/velaris.tsx`): a slow WebGL noise gradient in dark graphite and steel only (no red; user, 2026-11-15), reading `--l-bg` so its top edge fades into the ground while its bottom stops on a straight edge above the footer, pattern anchored to the top and canvas height stepped so opening a FAQ answer never redraws or flashes it, its WebGL context released off-screen (`releaseOffscreen`); the same gradient fills the hero panel behind the phone (`.hero-velaris`, panel tone, a CSS gradient until the canvas draws; the old drifting glow circles are gone, user 2026-11-16), still under reduced motion, a CSS gradient without WebGL. It is the section background only, never inside a card. Photos are darkened by top-down black gradients or held at 55% opacity on black.
 
 ### Shadow Vocabulary
 - **Top glow** (`box-shadow: 0 -20px 50px -15px rgba(255,255,255,0.05)`): the contact card only, a faint light from above, paired with a radial top highlight (`radial-gradient(80% 50% at 50% 0%, rgb(26,26,26) 0%, transparent 70%)`); the pricing cards have none (removed 2026-11-16).
-- **Device frame** (`.hero-phone-*` in globals.css): the hero phone is drawn as a real device after the user's reference (2026-11-15): a 2px graphite rim lit from the top left over a 5px black bezel, side buttons as pseudo-elements, a status bar and home indicator inside the screen, a faint white outer edge so black on black still separates, and no hover effect at all: no 3D tilt (it blurred the text) and no glow or rim light (user, 2026-11-17). `.hp-screen` mirrors the `/b` light UI by hand and copies its token values (`.hp-timecard` = `.c-timecard`, `.hp-day`/`.hp-time` = `.c-day`/`.c-time`, `.hp-pager` = `.c-pager`, `.hp-dock` = `.c-dock`, `.hp-btn` = `.c-btn-primary`, `.hp-check` = `.c-check`); change one, change both.
+- **Product shot** (`.l-shot` in globals.css): a screenshot cut to a phone screen's corners (11% / 5%) with a white/14 rim drawn inside. No device chrome: the fake hero phone was retired on 2026-11-27 (it was a hand-made mirror of `/b`). The hero's shot alone carries a soft offset shadow and rises in once on load (translate and opacity, from already visible).
 
 ### Named Rules
-**The Tone Not Shadow Rule.** Separate surfaces by stepping the ramp and drawing a hairline. Drop shadows are not part of the vocabulary, with exceptions (user, 2026-11-15): the hero phone's wide soft shadow, the contracted nav and its menu, the lead form's focus glow, open select list and the Send pill's hover glow.
+**The Tone Not Shadow Rule.** Separate surfaces by stepping the ramp and drawing a hairline. Drop shadows are not part of the vocabulary, with exceptions (user, 2026-11-15): the hero screenshot's soft shadow, the contracted nav and its menu, the lead form's focus glow, open select list and the Send pill's hover glow.
 
 ## Shapes
 
-Soft but not bubbly. Panels and cards share one corner (16px). Actions and labels are full pills. Small controls inside cards and text links' focus areas use 6px. The text bubble in the reminder card uses 12px with a 2px tail corner. Wide panels are a background layer clipped with `clip-path: inset(...) round 16px` to the 1152px column; on scroll the clip opens to the full window with square corners (user-accepted approach, 2026-11-12). The scissors mark is drawn in currentColor strokes and fills on a 32px grid; icons are 24px line drawings in one 1.5px round-capped stroke.
+Soft but not bubbly. Panels and cards share one corner (16px). Actions and labels are full pills. Small controls inside cards and text links' focus areas use 6px. Wide panels are a background layer clipped with `clip-path: inset(...) round 16px` to the 1152px column; on scroll the clip opens to the full window with square corners (user-accepted approach, 2026-11-12). The scissors mark is drawn in currentColor strokes and fills on a 32px grid; icons are 24px line drawings in one 1.5px round-capped stroke.
 
 ### Named Rules
 **The One Corner Rule.** Anything that holds content (panel, card, photo box, form card) is 16px. Anything you press or read as a tag is a full pill or a 6px control; the lead form's fields, select and error box use 10px (user, 2026-11-15). No other radii outside product depictions.
@@ -232,12 +232,12 @@ Two pills, one meaning each: confident and plain.
 - **Shape:** full pill (9999px), at least 44px tall, 20px side padding, 0.875rem medium, no wrapping.
 - **Liquid metal button** (`src/components/ui/liquid-metal-button.tsx`, user's component, 2026-11-15): a black pill inside a moving silver ring (@paper-design/shaders, loaded only near the screen, disposed when it leaves, a still CSS ring without WebGL or under reduced motion). The primary action everywhere on the landing: "Talk to us" in the nav (38px, `size="sm"`, a 44px hit area) and the phone menu, and the form's Send. The pricing cards use the arrow button instead (`src/components/ui/arrow-button.tsx`, `.arrow-btn`; user, 2026-11-16): a 48px pill, light for Free and raised-dark with a hairline for $50, label plus an arrow whose shaft grows into the chevron on hover or focus (0.2s, no slide under reduced motion). A real `<a>` or `<button>` named by its visible text; ripple and a speed burst on press.
 - **White pill:** white fill, black text; the 404's home links. Hover drops the fill to 85% white over 200ms.
-- **Text link with arrow:** underlined ink text, white/30 underline at offset 4px turning full white on hover, with a 16px up-right arrow (the hero's demo link).
+- **Text link:** the nav link style (muted to ink, a 1px hairline drawing out on hover), used for the hero's "See how it works" beside its white pill.
 - **Focus:** one ring everywhere, a 2px solid ink outline at 2px offset on `:focus-visible`.
 
 ### Cards / Containers
 - **Panel card:** panel fill, white/14 hairline brightening to white/24 along the top, 16px corners, 32px padding (40px from 768px), used on photo panels. Pricing cards add a radial top highlight in the raised tone; their header and list are split by a white/14 rule.
-- **Mini product card:** panel fill, white/14 hairline, 16px corners, 20px padding, max 260px wide, centered on a black photo box (320px tall, 384px from 768px) whose photo sits at 45% opacity. Holds 10 to 12px text, mono times, 6px chips and a raised highlight row. This is how the real product is shown.
+- **Product proof:** real screenshots only (see Product shot); no hand-drawn product cards. The old mini cards and their example data were cut on 2026-11-27.
 - **Reading card:** panel fill, hairline border, 16px corners, 24 to 32px padding (legal pages' contact box).
 
 ### Inputs / Fields
@@ -253,7 +253,7 @@ Floating glass bar (after raycast.com, user 2026-11-15). The sticky header is a 
 Native `details` in a hairline-ruled list, one open at a time, the first open on load. Question in 1rem to 1.125rem medium ink; a 20px line plus rotates 45 degrees into a cross and turns ink when open; the answer unfolds to its height over 300ms.
 
 ### Wide Panel (signature)
-A full-width background layer (gradient or photo) clipped to the 1152px column with 16px corners, content in the column above it. On scroll it opens to the full window: the hero over the first 50vh of page scroll, setup and pricing as they cross the viewport. Only the clip animates.
+A full-width background layer (gradient or photo) clipped to the 1152px column with 16px corners, content in the column above it. On scroll it opens to the full window: the hero over the first 50vh of page scroll, pricing as it crosses the viewport. Only the clip animates.
 
 ### Live Dot (signature)
 An 11px (or 8px) barber-red dot with a red ring that scales to 2.6x and fades over 2s, running only while on screen. Still under reduced motion. The only repeating animation in the system.
@@ -262,7 +262,7 @@ An 11px (or 8px) barber-red dot with a red ring that scales to 2.6x and fades ov
 "Open scissors": two finger rings and tapered blades in currentColor crossing at a barber-red pivot with a knockout ring in the ground color. The wordmark pairs it (28px) with "Barber Master" in Hanken Grotesk semibold (Geist until the U1 swap), 17px, -0.02em. Source of truth: `public/brand/mark.svg`.
 
 ### Motion
-Easing is a quick-out curve (`cubic-bezier(0.2, 0.8, 0.2, 1)`) for reveals and arrivals, an expo-out (`cubic-bezier(0.16, 1, 0.3, 1)`) for the FAQ and live ring. Blocks fade up 24px over their first 180px in view; How-it-works photos fade in from 5%. View transitions exist in two places only: the hero phone's screens (10px slide plus fade) and moving between pages (12px rise plus fade); the header holds still on its own layer above them. Reduced motion sets every view transition to 0s.
+Easing is a quick-out curve (`cubic-bezier(0.2, 0.8, 0.2, 1)`) for reveals and arrivals, an expo-out (`cubic-bezier(0.16, 1, 0.3, 1)`) for the hero screenshot's entrance, the FAQ and the live ring. Blocks fade up 24px over their first 180px in view; the How-it-works photo fades in from 5%. React `<ViewTransition>` is used only for moving between pages (12px rise plus fade); the header holds still on its own layer above it. Reduced motion sets every view transition to 0s.
 
 ## Do's and Don'ts
 
@@ -271,25 +271,25 @@ Easing is a quick-out curve (`cubic-bezier(0.2, 0.8, 0.2, 1)`) for reveals and a
 - **Do** use barber red only for live signals: pivot, live dot, "new" dot, now line. The booked check is green.
 - **Do** make the liquid metal button the primary action in the nav and the form; the pricing cards use the arrow button.
 - **Do** set every heading in Hanken Grotesk with negative tracking (-0.025em to -0.035em) and keep body text in muted ink at 48 to 65ch.
-- **Do** show the real product (booking, alert, reminder screens) as the proof, on dimmed photos under small dark cards.
+- **Do** show the real product as the proof: real screenshots of the Client pages (re-shot with `npm run landing:shots`), never a hand-made mock. Describe in words what has no screenshot yet.
 - **Do** use the one focus ring (2px solid ink, 2px offset) on every interactive element, and at least 44px targets.
 - **Do** animate only opacity, translate and clip, behind `@supports (animation-timeline: view())` and `prefers-reduced-motion: no-preference`, with the final state as the default.
 - **Do** ship every string in English and Spanish at equal visual weight.
 
 ### Don't:
 - **Don't** use barber red for buttons, links, headings, borders or error states.
-- **Don't** add pill labels above headings. The two on the landing (hero and first month) are a user-kept exception, not a pattern for other sections or future surfaces.
+- **Don't** add pill labels (eyebrows) above headings. The last two were removed with the merged sections on 2026-11-27.
 - **Don't** add drop shadows for elevation; use a tone step and a hairline.
 - **Don't** introduce a second display face, or use JetBrains Mono outside times, durations, prices and counts.
 - **Don't** show photos at full strength behind text; darken them with a black gradient or hold them at 45% on black.
-- **Don't** imply customers, results or prices: no logo bars, testimonial cards, rating stars or number counters. The only price is "first month free".
+- **Don't** imply customers, results or prices: no logo bars, testimonial cards, rating stars or number counters. The only prices are "first month free" and then $50 a month.
 - **Don't** animate layout properties or leave anything hidden until a script runs.
 
 ## App (Operate mode)
 
 Decided in the G System UI grill (2026-11-13, all answers confirmed by the user; the record is in `progress.md` → "G grill answers"). This covers every screen that is not the landing: the Client pages `/b/<shopSlug>` and `/m/<token>`, `/login`, the staff app `/app/*` and the Platform admin panel `/admin`. Per-area direction contracts live in `.impeccable/surfaces/` (`src-app-b-shopslug.md`, `src-app-m-token.md`, `src-app-app-day.md`, `src-app-app-owner.md`, `src-app-app-me.md`, `src-app-admin.md`).
 
-**Build status (updated 2026-11-26).** Shipped: the Client pages (`/b`, `/m`) and the landing hero phone; U1 (theme tokens, the theme switch, the product-wide fonts, `/login`); U3a (the `/app` shell and Today); U2 (the Owner Dashboard, Settings, and the Shop tab `/app/shop`). Barbers no longer sign in (PLAN.md M6, 2026-11-14), so U3b "Barber Me" became the Owner's Barber profiles under the Shop tab. **Not built:** U4, the Platform admin panel `/admin` (the link is hidden by `ADMIN_PANEL_READY = false` in `src/app/app/_shell/staff.ts`).
+**Build status (updated 2026-11-26).** Shipped: the Client pages (`/b`, `/m`) and the landing (real screenshots since 2026-11-27); U1 (theme tokens, the theme switch, the product-wide fonts, `/login`); U3a (the `/app` shell and Today); U2 (the Owner Dashboard, Settings, and the Shop tab `/app/shop`). Barbers no longer sign in (PLAN.md M6, 2026-11-14), so U3b "Barber Me" became the Owner's Barber profiles under the Shop tab. **Not built:** U4, the Platform admin panel `/admin` (the link is hidden by `ADMIN_PANEL_READY = false` in `src/app/app/_shell/staff.ts`).
 
 **The staff app wears the Client pages' iOS recipe (2026-11-19).** There is no second system: `.staff-page` on the shell root takes the `.client-page` tokens (lit grey ground with aura, white/graphite cards, `--c-rim`, `--c-depth`, glass, glossy ink capsule). Staff-only rules live in the `globals.css` block "Staff app (premium)": a frosted-glass sidebar (`.staff-rail`) and phone tab bar (`.staff-tabbar`), the active rail row as a raised capsule (`.rail-on`), every `.card-depth` card with the `.c-card` finish, `btn-primary` / `btn-ghost` as the glossy ink and raised white capsules, and `.seg` / `.seg-thumb` as the iOS segmented control. In dark, `.staff-page` steps `--data` to 78% and `--data-soft` to 60% so the data stays readable on the lighter cards. Charts draw each bar inside a capsule track (`--s-seg-track`) that clips it, with the counts in a row above (week chart and both drill-down sheets). **Still open:** Settings' rows and Today's list sit straight on the ground; by this recipe they belong in one `.c-card` each (grouped list, inset separators). Where the older rules below say "flat" or "hairline rows on `--paper`", the iOS recipe wins in the staff app.
 
@@ -303,7 +303,7 @@ Decided in the G System UI grill (2026-11-13, all answers confirmed by the user;
   5. a footer with address, phone, email and social icons
 - **Booking:** one scrolling screen (Barber → haircut → 14-day row → free-time grid → summary → note → name and phone) with a sticky primary button. The 4-step `c-pager` is retired.
 - **Owner shell:** five tabs, **Home · Bookings · Clients · Services · Profile**, replacing Today · Dashboard · Shop · Settings. Five labels must fit a 360px tab bar. Services has a Haircuts | Offers segmented control (`.seg`).
-- **Landing:** the hero phone (`hero-phone.tsx`) is retired in favour of a real screenshot of `demo-shop`'s Client page. "Navigation per role" below describes the current build until step 4 ships.
+- **Landing:** the hero phone is retired (2026-11-27); the hero shows a real screenshot of `demo-shop`'s Client page, and How it works shows the real booking and Done screens. "Navigation per role" below describes the current build until step 4 ships.
 
 Restyle vs rebuild (history): `/b`, `/m` and `/login` were **restyled** (their logic and e2e tests kept); `/app/day` was **rebuilt** inside the new shell (its server actions kept).
 
@@ -337,7 +337,7 @@ Shipped. Source: the `.client-page` blocks and `.c-*` classes in `globals.css`, 
 - **Calendar and times.** The chosen day crossfades its accent in (no spring pop), with days that have no free time dimmed. The times list stays mounted and dims while the day changes. Days and hour tiles have no press scale: only a whole-pixel lift or sink, so text stays crisp. The time card (`.c-timecard`) is one card with the week and the times side by side from 768px.
 - **Barber rows.** One card of rows, not a card per row. Each row has a monogram avatar disc (`.c-avatar`; a photo where the Barber has one), "any barber" is an inverted disc (`.c-avatar-any`), and prices are tabular sans (`.c-price`), not mono. The sticky button sits in a glass dock (`.c-dock`: 86% surface, blur 28px, lit top rim, lifted shadow).
 - **Desktop (>= 1024px).** A 38rem column, h2 22px (`.c-h2`), 48px buttons.
-- **Landing hero phone.** It pictures the `/b` light UI and mirrors it by hand: `.hp-screen` copies the token values, so keep it in sync with `.client-page` (see Elevation).
+- **Landing screenshots.** The landing pictures the Client pages with real screenshots (`npm run landing:shots`); re-run it after a visible change to `/b`.
 - **Motion.** Animate only `transform` and `opacity`. Respect reduced motion (final state, no sheen, no spinner). No overshoot curves on app screens.
 
 ### Theme switching

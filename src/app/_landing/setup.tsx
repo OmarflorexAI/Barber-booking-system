@@ -1,71 +1,74 @@
-import Image from "next/image";
-import { QrIcon, ShopIcon, SupportIcon } from "./icons";
+import type { CSSProperties } from "react";
+import { SupportIcon } from "./icons";
+import { LiveDot } from "./live-dot";
+import { RailReveal } from "./rail-reveal";
 import type { SectionProps } from "./types";
-import { WidePanel, type } from "./ui";
-
-const CARD_ICONS = [ShopIcon, QrIcon];
+import { Container, type } from "./ui";
 
 /**
- * Set up in one visit: the template's Founders layout. A wide photo panel (a barber pole
- * on the street, darkened from the top) holding the heading and two panel-toned cards.
+ * Setup and the first month, as one section: the template's sticky-heading timeline, Day 1
+ * (the setup visit) to Day 30 top to bottom. Day 1 carries the red dot, its ring pulsing
+ * while on screen (still under reduced motion).
+ *
+ * Motion (globals.css → "First-month rail"): a white line draws down the rail as the
+ * visitor scrolls, its tip held 60% down the screen. Each step stays hidden until the line
+ * reaches it, showing only as a faint preview with an empty ring; then its bubble pops and
+ * its when / title / body / tags brighten and rise in turn (rail-reveal.tsx).
+ * Without JS, under reduced motion or without support, the whole timeline simply shows.
  */
 export function Setup({ t }: SectionProps) {
   return (
-    <section id="setup" aria-labelledby="setup-title" className="scroll-mt-20">
-      <WidePanel
-        id="setup-panel"
-        className="px-4 py-[calc(48px+8vh)] sm:px-6"
-        background={
-          <>
-            <Image src="/landing/photos/setup-street-pole.webp" alt="" fill sizes="100vw" className="object-cover object-center" />
-            <div className="absolute inset-0" style={{ background: "linear-gradient(to bottom, rgba(0,0,0,0.85), transparent)" }} />
-            {/* From 1024px the heading sits over the pole's white stripes: a soft scrim from the left keeps its body text at 4.5:1. */}
-            <div className="absolute inset-0 hidden lg:block" style={{ background: "linear-gradient(to right, rgba(0,0,0,0.6), transparent 50%)" }} />
-          </>
-        }
-      >
-
-        <div className="mx-auto max-w-5xl md:px-10 min-[1152px]:px-6">
-          {/* Same grid as Pricing: the two cards are row subgrids, equal in height, icon, title and list aligned. */}
-          <div className="grid grid-cols-1 gap-8 md:grid-cols-2 md:gap-y-0 lg:grid-cols-3" data-reveal>
-            <div className="md:col-span-2 md:mb-12 lg:col-span-1 lg:row-span-2 lg:mb-0 lg:self-center">
-              <h2 id="setup-title" className={`${type.h2} text-white`}>
-                {t.setupTitle}
-              </h2>
-              <p className="mt-4 leading-relaxed text-white">{t.setupBody}</p>
-            </div>
-
-            {t.setupCards.map((card, i) => {
-              const Icon = CARD_ICONS[i];
-              return (
-                <div
-                  key={card.title}
-                  data-card="setup"
-                  className={`flex flex-col rounded-2xl border border-white/14 border-t-white/24 bg-panel p-8 md:row-span-2 md:grid md:grid-rows-subgrid md:gap-0 md:p-10`}
-                >
-                  <div>
-                    <Icon className="h-6 w-6 text-foreground" />
-                    <h3 className="mt-6 text-lg font-semibold tracking-[-0.02em] text-foreground">{card.title}</h3>
-                  </div>
-                  <ul className="mt-4 space-y-3">
-                    {card.steps.map((n) => (
-                      <li key={n} className="flex gap-3 text-sm leading-relaxed text-muted-foreground">
-                        <span aria-hidden className="mt-2 h-1 w-1 shrink-0 rounded-full bg-foreground/60" />
-                        {t.setup[n]}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              );
-            })}
+    <section id="setup" aria-labelledby="setup-title" className="scroll-mt-20 py-[calc(48px+8vh)]">
+      <Container>
+        <div className="grid grid-cols-1 gap-16 md:grid-cols-2 md:gap-24">
+          <div className="md:sticky md:top-32 md:self-start" data-reveal>
+            <h2 id="setup-title" className={type.h2}>
+              {t.setupTitle}
+            </h2>
+            <p className={`mt-4 ${type.body}`}>{t.setupBody}</p>
+            <p className="mt-8 flex items-start gap-3 rounded-2xl border border-border bg-panel p-5 text-[15px] leading-relaxed text-foreground">
+              <SupportIcon className="mt-0.5 h-5 w-5 text-foreground" />
+              {t.setupSupport}
+            </p>
           </div>
 
-          <p className="mt-10 flex max-w-2xl items-start gap-3 rounded-2xl border border-white/14 border-t-white/24 bg-panel/90 p-5 text-[15px] leading-relaxed text-white md:mt-12" data-reveal>
-            <SupportIcon className="mt-0.5 h-5 w-5 text-white" />
-            {t.setupSupport}
-          </p>
+          <div id="month-rail" className="month-rail relative pl-8">
+            <RailReveal railId="month-rail" />
+            <span aria-hidden className="absolute bottom-0 left-[5px] top-0 w-px bg-[var(--l-border)]" />
+            <span aria-hidden className="month-rail-fill absolute bottom-0 left-[5px] top-0 w-px" style={{ background: "linear-gradient(to bottom, var(--l-fg), var(--l-fg) 85%, var(--l-border))" }} />
+            <ol>
+              {t.month.map((entry, i) => {
+                const first = i === 0;
+                const last = i === t.month.length - 1;
+                return (
+                  <li key={entry.when} className={`month-step relative ${last ? "" : "pb-20"}`} data-step>
+                    <span aria-hidden className="month-dot absolute -left-8 top-[0.35rem]">
+                      {first ? <LiveDot className="h-[11px] w-[11px]" /> : <span className="block h-[11px] w-[11px] rounded-full bg-muted-foreground" />}
+                    </span>
+                    <p className="month-line flex flex-wrap items-center gap-x-3 text-sm font-medium text-muted-foreground">
+                      <span>{entry.when}</span>
+                      {first && <span className="text-foreground">{t.monthStart}</span>}
+                    </p>
+                    <h3 className="month-line mt-3 text-xl leading-snug font-semibold tracking-[-0.015em] text-foreground" style={{ "--rise": 1 } as CSSProperties}>
+                      {entry.title}
+                    </h3>
+                    <p className="month-line mt-2 max-w-[52ch] text-sm leading-relaxed text-muted-foreground" style={{ "--rise": 2 } as CSSProperties}>
+                      {entry.body}
+                    </p>
+                    <ul className="month-line mt-5 flex flex-wrap gap-2" style={{ "--rise": 3 } as CSSProperties}>
+                      {entry.tags.map((tag) => (
+                        <li key={tag} className="rounded-full border border-border bg-panel px-3 py-1.5 text-xs font-medium text-muted-foreground">
+                          {tag}
+                        </li>
+                      ))}
+                    </ul>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
         </div>
-      </WidePanel>
+      </Container>
     </section>
   );
 }

@@ -28,11 +28,6 @@ export const type = {
   body: "text-base leading-relaxed text-muted-foreground",
 } as const;
 
-/** The only two pill labels on the page (hero and first-month timeline). */
-export function Pill({ children }: { children: ReactNode }) {
-  return <p className="mb-6 inline-block rounded-full border border-white/30 px-3 py-1.5 text-[11px] font-medium min-[400px]:px-4 min-[400px]:text-xs min-[400px]:tracking-wide">{children}</p>;
-}
-
 const pillBase = `inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full px-5 text-sm font-medium transition-colors duration-200 ${focusRing}`;
 /** White pill: the one primary action. */
 export const whitePill = `${pillBase} bg-white text-black hover:bg-white/85`;

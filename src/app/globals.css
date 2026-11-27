@@ -332,590 +332,7 @@ body:has(.landing) {
 }
 
 /*
- * The hero phone's device (hero-phone.tsx), drawn in CSS: a 2px graphite rim lit from the
- * top left over a 5px black bezel (together the same 7px the flat bezel had, so the box
- * doesn't grow), side buttons as pseudo-elements sticking 3px out (absolute, no layout),
- * a faint light edge so it separates from the near-black hero, and a soft wide shadow.
- */
-/* No hover effect on the device: a 3D lean re-samples the screen and its text goes soft. */
-.hero-phone-frame {
-  position: relative;
-  border-radius: 2.6rem;
-  padding: 2px;
-  background: linear-gradient(
-    145deg,
-    #b9b9b9 0%,
-    #6a6a6a 14%,
-    #353535 38%,
-    #1d1d1d 62%,
-    #141414 84%,
-    #3c3c3c 100%
-  );
-  box-shadow:
-    0 0 0 1px rgb(255 255 255 / 0.07),
-    0 2px 4px rgb(0 0 0 / 0.5),
-    0 24px 48px -16px rgb(0 0 0 / 0.8),
-    0 56px 110px -28px rgb(0 0 0 / 0.9);
-}
-.hero-phone-frame::before,
-.hero-phone-frame::after {
-  content: "";
-  position: absolute;
-  width: 3px;
-  pointer-events: none;
-}
-/* Left: the silent switch, then volume up and down. */
-.hero-phone-frame::before {
-  left: -3px;
-  top: 88px;
-  height: 160px;
-  border-radius: 2px 0 0 2px;
-  background: linear-gradient(to right, #2a2a2a, #8a8a8a 60%, #4a4a4a);
-  mask-image: linear-gradient(
-    to bottom,
-    #000 0 22px,
-    transparent 22px 42px,
-    #000 42px 94px,
-    transparent 94px 108px,
-    #000 108px 160px
-  );
-}
-/* Right: the power button. */
-.hero-phone-frame::after {
-  right: -3px;
-  top: 132px;
-  height: 78px;
-  border-radius: 0 2px 2px 0;
-  background: linear-gradient(to right, #3a3a3a, #5a5a5a 40%, #1c1c1c);
-}
-.hero-phone-bezel {
-  border-radius: calc(2.6rem - 2px);
-  padding: 5px;
-  background: #050505;
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.12),
-    inset 0 0 0 1px rgb(0 0 0 / 0.9);
-}
-
-/*
- * Inside the hero phone (hero-phone.tsx): the real /b booking page in LIGHT mode, scaled to
- * the phone (about 0.75x). .hp-screen carries the page's light tokens (the cool grey ground,
- * the rims, the layered depth), and each .hp-* part mirrors its .c-* twin: .hp-card = .c-card,
- * .hp-timecard = .c-timecard, .hp-day/.hp-time = .c-day/.c-time, .hp-pager = .c-pager,
- * .hp-dock = .c-dock, .hp-btn = .c-btn-primary, .hp-check = .c-check. Change one, change both.
- * Items rise in with a short stagger when a screen appears (--i sets the order; fill
- * "backwards" so hover/press transforms win afterwards). Picks are calm: the chosen day or
- * time is an ink layer that shows at once and settles from 0.9 scale with an ease-out that
- * never passes 1, so nothing leaves its tile. Only transform and opacity animate; reduced
- * motion: none of it.
- */
-.hp-screen {
-  --hp-ink: oklch(17% 0 0);
-  --hp-raised: oklch(95.4% 0.003 260);
-  --hp-line: oklch(87% 0.005 260);
-  --hp-muted: oklch(42% 0.012 255);
-  --hp-rim: oklch(0% 0 0 / 0.085);
-  --hp-rim-top: oklch(0% 0 0 / 0.05);
-  --hp-rim-in: oklch(0% 0 0 / 0.09);
-  --hp-glint: oklch(100% 0 0);
-  --hp-depth:
-    0 1px 1px oklch(0% 0 0 / 0.08), 0 2px 5px -2px oklch(0% 0 0 / 0.1), 0 9px 18px -6px oklch(0% 0 0 / 0.14),
-    0 22px 44px -15px oklch(0% 0 0 / 0.3), 0 44px 88px -30px oklch(22% 0.02 255 / 0.28);
-  --hp-lift:
-    0 1px 1px oklch(0% 0 0 / 0.08), 0 2px 6px -2px oklch(0% 0 0 / 0.1), 0 12px 25px -8px oklch(0% 0 0 / 0.16),
-    0 26px 52px -16px oklch(0% 0 0 / 0.32), 0 58px 110px -36px oklch(22% 0.02 255 / 0.32);
-  --hp-press: 0 1px 2px oklch(0% 0 0 / 0.1), 0 3px 8px -3px oklch(0% 0 0 / 0.16);
-  --hp-tile-rest: inset 0 1px 0 oklch(100% 0 0 / 0.7), 0 1px 1.5px oklch(0% 0 0 / 0.1);
-  --hp-sel: 0 1px 2px oklch(0% 0 0 / 0.22), 0 3px 6px -2px oklch(0% 0 0 / 0.22), 0 9px 16px -6px oklch(0% 0 0 / 0.5);
-  --hp-well: inset 0 1px 3px oklch(0% 0 0 / 0.1), inset 0 0 0 1px oklch(0% 0 0 / 0.07);
-  --hp-btn-top: oklch(42% 0.006 255);
-  --hp-btn-bot: oklch(13% 0.004 255);
-  --hp-btn-hi: oklch(100% 0 0 / 0.34);
-  --hp-success: oklch(64% 0.17 150);
-  color: var(--hp-ink);
-  font-variant-numeric: tabular-nums;
-  /* The page's ground: a cool vertical light with its three faint blobs (white up left,
-     blue-grey up right, sand mid left), sized to the screen. */
-  background:
-    radial-gradient(closest-side, oklch(100% 0 0 / 0.6), oklch(100% 0 0 / 0)) 22% 2% / 90% 40% no-repeat,
-    radial-gradient(closest-side, oklch(76% 0.03 240 / 0.6), oklch(76% 0.03 240 / 0)) 84% 22% / 96% 48% no-repeat,
-    radial-gradient(closest-side, oklch(85% 0.03 75 / 0.7), oklch(85% 0.03 75 / 0)) 10% 58% / 86% 44% no-repeat,
-    linear-gradient(180deg, oklch(94.4% 0.004 260) 0%, oklch(88.2% 0.006 260) 32%, oklch(87.4% 0.006 260) 70%, oklch(87% 0.006 260) 86%);
-}
-.hp-muted {
-  color: var(--hp-muted);
-}
-.hp-card,
-.hp-timecard {
-  background: #fff;
-  border: 1px solid var(--hp-rim);
-  border-top-color: var(--hp-rim-top);
-  border-radius: 15px;
-  box-shadow:
-    inset 0 1px 0 var(--hp-glint),
-    var(--hp-depth);
-}
-.hp-timecard {
-  box-shadow:
-    inset 0 1px 0 var(--hp-glint),
-    var(--hp-lift);
-}
-/* iOS separators: a hairline under every row but the last, inset from the left (--sep). */
-.hp-rows > li:not(:last-child) {
-  position: relative;
-}
-.hp-rows > li:not(:last-child)::after {
-  content: "";
-  position: absolute;
-  inset-inline: var(--sep, 12px) 0;
-  bottom: 0;
-  height: 1px;
-  background: var(--hp-line);
-  pointer-events: none;
-}
-.hp-rule {
-  background: var(--hp-line);
-}
-/* A grey disc (initials, the "any" icon, the dock's letter) with a crisp inner rim. */
-.hp-disc {
-  background: var(--hp-raised);
-  box-shadow: inset 0 0 0 1px var(--hp-rim-in);
-}
-/* A white raised capsule inside a card (the "Special" tag). */
-.hp-tag {
-  background: #fff;
-  box-shadow:
-    inset 0 1px 0 var(--hp-glint),
-    0 0 0 1px var(--hp-rim),
-    0 1px 2px oklch(0% 0 0 / 0.08);
-}
-/* The page control (.c-pager at 0.75x): done dots solid, the current step an ink capsule,
-   the rest faint, on a slim inset track. Mark j sits at j * pitch; marks after the current
-   one shift right by --pg-extra to make room for the capsule. */
-.hp-pager {
-  --pg-dot: 6px;
-  --pg-pitch: 12px;
-  --pg-extra: 18px;
-  --pg-pad: 4px;
-  position: relative;
-  display: block;
-  box-sizing: content-box;
-  width: calc(4 * var(--pg-pitch) + var(--pg-dot) + var(--pg-extra));
-  height: var(--pg-dot);
-  padding: var(--pg-pad) calc(var(--pg-pad) + 1px);
-  border-radius: 999px;
-  background: oklch(17% 0 0 / 0.05);
-  box-shadow: var(--hp-well);
-}
-.hp-pager-dot,
-.hp-pager-cap {
-  position: absolute;
-  top: var(--pg-pad);
-  left: calc(var(--pg-pad) + 1px);
-  height: var(--pg-dot);
-  border-radius: 999px;
-}
-.hp-pager-dot {
-  width: var(--pg-dot);
-  translate: calc(var(--j) * var(--pg-pitch) + var(--after) * var(--pg-extra)) 0;
-  background: oklch(17% 0 0 / 0.2);
-}
-.hp-pager-dot.is-done {
-  background: var(--hp-ink);
-}
-.hp-pager-dot.is-now {
-  opacity: 0;
-}
-.hp-pager-cap {
-  width: calc(var(--pg-dot) + var(--pg-extra));
-  translate: calc(var(--i) * var(--pg-pitch)) 0;
-  background:
-    linear-gradient(to bottom, var(--hp-btn-hi), transparent 55%),
-    linear-gradient(to bottom, var(--hp-btn-top), var(--hp-btn-bot));
-  box-shadow:
-    0 1px 2px oklch(0% 0 0 / 0.25),
-    0 2px 6px -1px oklch(17% 0 0 / 0.35);
-}
-/* The week (.c-day): ONE ink tile (.hp-glide) glides between the days: a whole-pixel
-   translate along the strip, no scale, never past the ends. The digits swap ink and paper. */
-.hp-day {
-  position: relative;
-  border-radius: 9px;
-}
-.hp-day.is-on {
-  color: #fff;
-}
-/* Today (the first day) keeps a hairline ring once another day is chosen, as on /b (.c-day.is-today). */
-.hp-day.is-today::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  box-shadow: inset 0 0 0 1.25px oklch(20% 0.005 260 / 0.34);
-  pointer-events: none;
-}
-.hp-day.is-today.is-on::after {
-  opacity: 0;
-}
-.hp-daybar {
-  container-type: inline-size;
-}
-.hp-glide {
-  grid-column: 1;
-  grid-row: 1;
-  align-self: end;
-  justify-self: start;
-  width: 30px;
-  height: 30px;
-  border-radius: 9px;
-  background: var(--hp-ink);
-  box-shadow:
-    inset 0 1px 0 oklch(100% 0 0 / 0.16),
-    var(--hp-sel);
-  pointer-events: none;
-  /* column width = (strip - 5 gaps) / 6; the tile sits centred in column --d */
-  translate: calc(var(--d) * ((100cqw - 20px) / 6 + 4px) + ((100cqw - 20px) / 6 - 30px) / 2) 0;
-  translate: round(nearest, calc(var(--d) * ((100cqw - 20px) / 6 + 4px) + ((100cqw - 20px) / 6 - 30px) / 2), 1px) 0;
-}
-/* The times swap with a short opacity fade (the box keeps its height). */
-.hp-times {
-  opacity: 1;
-}
-.hp-times.is-fading {
-  opacity: 0;
-}
-.hp-time::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  background: var(--hp-ink);
-  box-shadow:
-    inset 0 1px 0 oklch(100% 0 0 / 0.16),
-    var(--hp-sel);
-  opacity: 0;
-  scale: 0.9;
-  pointer-events: none;
-}
-.hp-time[aria-pressed="true"]::before {
-  opacity: 1;
-  scale: 1;
-}
-/* A free time (.c-time): a --raised tile a hair off the card. On hover a white raised layer
-   fades in over it (no movement). */
-.hp-time {
-  position: relative;
-  isolation: isolate;
-  border-radius: 10px;
-  background: var(--hp-raised);
-  box-shadow:
-    inset 0 0 0 1px var(--hp-rim-in),
-    var(--hp-tile-rest);
-}
-.hp-time[aria-pressed="true"] {
-  background: transparent;
-  box-shadow: none;
-  color: #fff;
-}
-.hp-time::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  background: #fff;
-  box-shadow:
-    inset 0 0 0 1px var(--hp-rim),
-    var(--hp-press);
-  opacity: 0;
-  pointer-events: none;
-}
-/* Rows (Service, Barber): the tint is its own layer so hover/press only fade opacity. The
-   rest is white; hover is an iOS-like grey a clear step darker, press one step more. */
-.hp-row {
-  position: relative;
-  isolation: isolate;
-}
-.hp-row::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: oklch(92.6% 0.005 260);
-  opacity: 0;
-  pointer-events: none;
-}
-.hp-row:active::before {
-  background: oklch(89.5% 0.006 260);
-  opacity: 1;
-}
-/* The Back link: a faint pill layer, like the rows. */
-.hp-back {
-  position: relative;
-  isolation: isolate;
-}
-.hp-back::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: 8px;
-  background: oklch(0% 0 0 / 0.08);
-  opacity: 0;
-  pointer-events: none;
-}
-.hp-back:active::before {
-  background: oklch(0% 0 0 / 0.13);
-  opacity: 1;
-}
-.hp-chev,
-.hp-back-chev {
-  display: block;
-}
-@media (hover: hover) and (pointer: fine) {
-  .hp-row:hover::before {
-    opacity: 1;
-  }
-  .hp-back:hover::before {
-    opacity: 1;
-  }
-  .hp-row:hover .hp-chev {
-    translate: 2px 0;
-  }
-  .hp-back:hover .hp-back-chev {
-    translate: -2px 0;
-  }
-  /* Days: a visibly darker tile with a hairline ring; the digit does not move. */
-  .hp-day:not(.is-on):hover {
-    background: oklch(90.5% 0.006 260);
-    box-shadow: inset 0 0 0 1px var(--hp-rim);
-  }
-  /* Times: the white layer lifts on a deeper shadow and a clear ring, 1px up. */
-  .hp-time[aria-pressed="false"]:hover {
-    translate: 0 -1px;
-  }
-  .hp-time[aria-pressed="false"]:hover::after {
-    opacity: 1;
-    box-shadow:
-      inset 0 0 0 1px oklch(0% 0 0 / 0.16),
-      0 1px 2px oklch(0% 0 0 / 0.14),
-      0 5px 10px -3px oklch(0% 0 0 / 0.3);
-  }
-  .hp-btn:hover {
-    translate: 0 -1px;
-    box-shadow:
-      inset 0 1px 0 var(--hp-btn-hi),
-      0 1px 2px oklch(15% 0.01 255 / 0.5),
-      0 6px 10px -3px oklch(15% 0.01 255 / 0.42),
-      0 16px 28px -8px oklch(15% 0.01 255 / 0.5),
-      0 30px 52px -16px oklch(15% 0.01 255 / 0.5);
-  }
-}
-.hp-time[aria-pressed="false"]:active::after {
-  opacity: 1;
-  box-shadow:
-    inset 0 0 0 1px oklch(0% 0 0 / 0.2),
-    0 1px 2px oklch(0% 0 0 / 0.12);
-  background: oklch(93% 0.004 260);
-}
-/* The dock (.c-dock): near-solid white on a rim and the lifted shadow. No backdrop blur: in
-   the phone the dock never sits over content. */
-.hp-dock {
-  background: oklch(100% 0 0 / 0.94);
-  border: 1px solid var(--hp-rim);
-  border-top-color: var(--hp-rim-top);
-  box-shadow:
-    inset 0 1px 0 var(--hp-glint),
-    var(--hp-lift);
-}
-@keyframes hp-rise {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-}
-@keyframes hp-sheen {
-  from {
-    transform: translateX(-130%) skewX(-18deg);
-  }
-  to {
-    transform: translateX(130%) skewX(-18deg);
-  }
-}
-/* The ticket: notches cut with a mask, its shadow a drop-shadow on a wrapper so it follows the cut. */
-.hp-ticket-shadow {
-  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.08)) drop-shadow(0 6px 10px rgb(0 0 0 / 0.1))
-    drop-shadow(0 22px 30px rgb(0 0 0 / 0.2));
-}
-.hp-ticket {
-  --tear: 60px;
-  border-radius: 15px;
-  background:
-    radial-gradient(circle at 0 var(--tear), rgb(0 0 0 / 0.1) 7px, transparent 10.5px),
-    radial-gradient(circle at 100% var(--tear), rgb(0 0 0 / 0.1) 7px, transparent 10.5px),
-    #fff;
-  box-shadow:
-    inset 0 1px 0 #fff,
-    inset 0 0 0 1px var(--hp-rim);
-  -webkit-mask:
-    radial-gradient(circle at 0 var(--tear), transparent 7px, #000 7.5px) left / 51% 100% no-repeat,
-    radial-gradient(circle at 100% var(--tear), transparent 7px, #000 7.5px) right / 51% 100% no-repeat;
-  mask:
-    radial-gradient(circle at 0 var(--tear), transparent 7px, #000 7.5px) left / 51% 100% no-repeat,
-    radial-gradient(circle at 100% var(--tear), transparent 7px, #000 7.5px) right / 51% 100% no-repeat;
-}
-/* The primary capsule (.c-btn-primary): glossy ink, lighter at the top, a lit top edge, on a
-   crisp contact and a wide key; a sheen sweeps once on arrival and on hover. */
-.hp-btn {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  background-color: var(--hp-btn-bot);
-  background-image:
-    linear-gradient(180deg, oklch(100% 0 0 / 0.16), oklch(100% 0 0 / 0.05) 42%, oklch(100% 0 0 / 0) 72%),
-    linear-gradient(180deg, var(--hp-btn-top), var(--hp-btn-bot));
-  box-shadow:
-    inset 0 1px 0 var(--hp-btn-hi),
-    0 1px 2px oklch(15% 0.01 255 / 0.4),
-    0 3px 6px -2px oklch(15% 0.01 255 / 0.3),
-    0 10px 20px -6px oklch(15% 0.01 255 / 0.4),
-    0 22px 40px -14px oklch(15% 0.01 255 / 0.42);
-  -webkit-tap-highlight-color: transparent;
-}
-.hp-btn-sheen {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  overflow: hidden;
-  border-radius: inherit;
-  pointer-events: none;
-}
-.hp-btn-sheen::before {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 60%;
-  background: linear-gradient(90deg, transparent, oklch(100% 0 0 / 0.26) 50%, transparent);
-  transform: translateX(-130%) skewX(-18deg);
-  opacity: 0;
-}
-/* The booked check (.c-check): the success green disc, the tick drawn by hand, one ring. */
-.hp-check {
-  color: var(--hp-success);
-  filter: drop-shadow(0 5px 10px color-mix(in oklch, var(--hp-success) 34%, transparent));
-}
-.hp-check-disc,
-.hp-check-ring {
-  transform-box: fill-box;
-  transform-origin: center;
-}
-.hp-check-ring {
-  opacity: 0;
-}
-@keyframes hp-check-disc {
-  from {
-    opacity: 0;
-    scale: 0.4;
-  }
-}
-@keyframes hp-check-tick {
-  from {
-    stroke-dashoffset: 1;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-@keyframes hp-check-ring {
-  0% {
-    opacity: 0.45;
-    scale: 1;
-  }
-  100% {
-    opacity: 0;
-    scale: 1.45;
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .hp-rise {
-    animation: hp-rise 420ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
-    animation-delay: calc(40ms + var(--i, 0) * 35ms);
-  }
-  /* Calm picks: an ease-out whose curve never passes 1 (no overshoot). */
-  .hp-time[aria-pressed="true"]::before {
-    transition: scale 260ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  .hp-glide {
-    transition: translate 320ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  .hp-day {
-    transition: color 320ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  .hp-day.is-today::after {
-    transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  .hp-times {
-    transition: opacity 140ms ease-out;
-  }
-  .hp-times.is-fading {
-    transition-duration: 90ms;
-  }
-  .hp-time::after {
-    transition: opacity 150ms ease-out;
-  }
-  .hp-time {
-    transition:
-      scale 120ms ease-out,
-      translate 140ms ease-out;
-  }
-  .hp-time[aria-pressed="false"]:active {
-    translate: 0 0;
-  }
-  .hp-row::before,
-  .hp-back::before {
-    transition: opacity 140ms ease-out;
-  }
-  .hp-chev,
-  .hp-back-chev {
-    transition: translate 160ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  .hp-time:active {
-    scale: 0.97;
-  }
-  .hp-btn {
-    transition:
-      scale 200ms cubic-bezier(0.22, 1, 0.36, 1),
-      translate 160ms ease-out,
-      box-shadow 160ms ease-out;
-  }
-  .hp-btn:active {
-    scale: 0.97;
-    transition-duration: 90ms;
-  }
-  .hp-btn-sheen::before {
-    opacity: 1;
-    animation: hp-sheen 900ms cubic-bezier(0.4, 0, 0.2, 1) 650ms backwards;
-  }
-  @media (hover: hover) {
-    .hp-btn:hover .hp-btn-sheen::before {
-      transform: translateX(130%) skewX(-18deg);
-      transition: transform 800ms cubic-bezier(0.4, 0, 0.2, 1);
-    }
-  }
-  .hp-check-disc {
-    animation: hp-check-disc 480ms cubic-bezier(0.22, 1, 0.36, 1) 80ms backwards;
-  }
-  .hp-check-tick {
-    animation: hp-check-tick 380ms cubic-bezier(0.65, 0, 0.35, 1) 340ms backwards;
-  }
-  .hp-check-ring {
-    animation: hp-check-ring 900ms cubic-bezier(0.2, 0.7, 0.3, 1) 600ms;
-  }
-}
-
-/*
- * Live dots (the timeline's "starts here" dot, the phone's "try it" hint): a ring
+ * Live dots (the setup timeline's "starts here" dot): a ring
  * expands and fades from the dot. Only transform and opacity animate, and only while
  * the dot is on screen (.is-on, set by live-dot.tsx). Reduced motion: no ring.
  */
@@ -989,7 +406,7 @@ body:has(.landing) {
       animation-range: cover 0px cover 180px;
     }
     /*
-     * First-month rail (first-month.tsx): the white fill grows with the rail's own view
+     * First-month rail (setup.tsx): the white fill grows with the rail's own view
      * timeline, its tip held 60% down the screen (--rail-at = 40vh above the bottom), the
      * same line rail-reveal.tsx uses to reveal each step.
      */
@@ -1830,7 +1247,7 @@ body:has(.landing) {
 }
 
 /*
- * Hero gradient (hero.tsx): the FAQ band's Velaris gradient behind the hero phone, on the panel
+ * Hero gradient (hero.tsx): the FAQ band's Velaris gradient behind the hero screenshot, on the panel
  * tone (its ground reads --l-bg, overridden here). The CSS gradient below is what shows at
  * load (the hero never waits on WebGL) and stays without WebGL; the canvas fades in over it
  * (.velaris-canvas) and is released when the panel is well off screen. On load the layer fades
@@ -1860,7 +1277,45 @@ body:has(.landing) {
 }
 
 /*
- * Login gradient (login/page.tsx): the hero phone's Velaris gradient behind the whole Log in /
+ * Product shots (shot.tsx): real screenshots of the demo Shop's Client pages, cut to a phone
+ * screen's rounded corners, with a faint light rim drawn inside (an inset ring over the image)
+ * so their dark ground separates from the near-black page. The hero's carries the page's one
+ * soft, offset shadow and rises in once on load from already visible (translate and opacity;
+ * reduced motion: it is simply there).
+ */
+.landing .l-shot {
+  position: relative;
+  overflow: hidden;
+  border-radius: 11% / 5%;
+  background: oklch(17% 0 0);
+}
+.landing .l-shot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14);
+  pointer-events: none;
+}
+.landing .hero-shot {
+  box-shadow:
+    0 32px 64px -28px rgb(0 0 0 / 0.8),
+    0 12px 24px -12px rgb(0 0 0 / 0.5);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .landing .hero-shot {
+    animation: hero-shot-in 1s cubic-bezier(0.16, 1, 0.3, 1) 0.15s both;
+  }
+}
+@keyframes hero-shot-in {
+  from {
+    opacity: 0.35;
+    translate: 0 32px;
+  }
+}
+
+/*
+ * Login gradient (login/page.tsx): the hero's Velaris gradient behind the whole Log in /
  * Sign up page, fixed to the screen on the page ground. Same CSS fallback and fade-in as the
  * hero; the canvas caps its luminance, so the muted text and the card keep their contrast.
  */
@@ -1925,23 +1380,11 @@ body:has(.landing) {
 }
 
 /*
- * View transitions (React <ViewTransition>), in three places only:
- * the hero phone's screens, the language switch, and leaving/entering the landing page.
+ * View transitions (React <ViewTransition>), in two places only:
+ * the language switch, and leaving/entering the landing page.
  */
-::view-transition-old(.phone-out-fwd) {
-  animation: 160ms ease-in both vt-fade-out, 160ms ease-in both vt-to-left;
-}
-::view-transition-new(.phone-in-fwd) {
-  animation: 260ms cubic-bezier(0.2, 0.8, 0.2, 1) 60ms both vt-fade-in, 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both vt-from-right;
-}
-::view-transition-old(.phone-out-back) {
-  animation: 160ms ease-in both vt-fade-out, 160ms ease-in both vt-to-right;
-}
-::view-transition-new(.phone-in-back) {
-  animation: 260ms cubic-bezier(0.2, 0.8, 0.2, 1) 60ms both vt-fade-in, 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both vt-from-left;
-}
 /* The sticky header's glass, its content row and its menu each get their own layer, kept
-   on top and still, so a phone screen moving under them never draws over the nav (snapshots
+   on top and still, so a section moving under them never draws over the nav (snapshots
    paint above the page). Not the header box itself: a view-transition-name on an ancestor
    cuts the glass off from the page behind it, and the backdrop blur would see nothing. */
 ::view-transition-group(.landing-header) {
@@ -1973,26 +1416,6 @@ body:has(.landing) {
 @keyframes vt-fade-out {
   to {
     opacity: 0;
-  }
-}
-@keyframes vt-from-right {
-  from {
-    translate: 10px 0;
-  }
-}
-@keyframes vt-from-left {
-  from {
-    translate: -10px 0;
-  }
-}
-@keyframes vt-to-left {
-  to {
-    translate: -10px 0;
-  }
-}
-@keyframes vt-to-right {
-  to {
-    translate: 10px 0;
   }
 }
 @keyframes vt-up {

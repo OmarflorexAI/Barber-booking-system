@@ -105,21 +105,43 @@ test("the landing links to no live booking page (Clients book only from a Shop's
   await expect(page.getByText("Try it: tap a service")).toHaveCount(0);
 });
 
-test("the hero phone books a pretend cut", async ({ page }) => {
-  const p = en.heroPhone;
+test("the hero and How it works show real screenshots of the Client pages, only the hero's eager", async ({ page }) => {
   await page.goto("/");
-  const phone = page.getByRole("group", { name: p.label });
-  await phone.getByRole("button", { name: p.services[3].name }).click();
-  await phone.getByRole("button", { name: p.barbers[2] }).click();
-  // The day strip opens on today's date in New York, chosen.
-  const today = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric" }).format(new Date());
-  await expect(phone.getByRole("button", { name: today, exact: true })).toHaveAttribute("aria-pressed", "true");
-  // Like the real picker, taken times aren't shown.
-  await expect(phone.getByRole("button", { name: p.times[p.taken[0]], exact: true })).toHaveCount(0);
-  await phone.getByRole("button", { name: p.times[6] }).click();
-  await expect(phone.getByText(p.bookedTitle)).toBeVisible();
-  await phone.getByRole("button", { name: p.again }).click();
-  await expect(phone.getByText(p.chooseService)).toBeVisible();
+  const hero = page.getByRole("img", { name: en.shots.home });
+  await expect(hero).toBeVisible();
+  await expect(hero).toHaveAttribute("loading", "eager");
+  await expect(hero).toHaveAttribute("sizes", /.+/);
+  // The browser got a real, decoded picture (AVIF/WebP from the <picture>, or the JPEG).
+  await expect.poll(() => hero.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBeGreaterThan(0);
+  expect(await hero.evaluate((img: HTMLImageElement) => img.currentSrc)).toMatch(/\/landing\/shots\/client-home-\d+\.(avif|webp|jpg)$/);
+
+  for (const alt of [en.shots.book, en.shots.done]) {
+    const shot = page.getByRole("img", { name: alt });
+    await expect(shot).toHaveAttribute("loading", "lazy");
+    await shot.scrollIntoViewIfNeeded();
+    await expect.poll(() => shot.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBeGreaterThan(0);
+  }
+  await expect(page.locator('main img[loading="eager"]')).toHaveCount(1);
+});
+
+test("the story runs in four steps, and every section the nav names exists", async ({ page }) => {
+  await page.goto("/");
+  const steps = page.locator("#how ol > li");
+  await expect(steps).toHaveCount(4);
+  for (const [i, step] of en.how.entries()) await expect(steps.nth(i)).toContainText(step.title);
+  for (const id of ["how", "setup", "pricing", "faq", "contact"]) await expect(page.locator(`#${id}`)).toHaveCount(1);
+  // The retired pretend phone is gone, and the copy names no channel we are about to drop.
+  await expect(page.getByText(/telegram/i)).toHaveCount(0);
+});
+
+test("no sideways scroll at 360px, and the hero's buttons are big enough to tap", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto("/");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  for (const name of [en.heroCta, en.heroHow]) {
+    const box = await page.locator("#top").getByRole("link", { name, exact: true }).boundingBox();
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+  }
 });
 
 test("the questions open one at a time", async ({ page }) => {

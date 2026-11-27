@@ -1,12 +1,12 @@
 import { Velaris } from "@/components/ui/velaris";
-import { HeroPhone } from "./hero-phone";
+import { Shot } from "./shot";
 import type { SectionProps } from "./types";
-import { Container, WidePanel, type } from "./ui";
+import { CONTACT_ID, Container, WidePanel, focusRing, type } from "./ui";
 
 /**
- * The first view: who it's for, the promise, and the booking page itself on a phone
- * inside the template's wide panel, over the same slow Velaris gradient as the FAQ band (in the
- * panel tone). Visitors can book a pretend cut right here.
+ * The first view: the promise, one action, and the real product: a screenshot of the demo
+ * Shop's Client page (what the QR code opens) inside the wide panel, over the same slow
+ * Velaris gradient as the FAQ band. The screenshot rises in once on load (.hero-shot).
  */
 export function Hero({ t }: SectionProps) {
   return (
@@ -18,6 +18,14 @@ export function Hero({ t }: SectionProps) {
               {t.heroTitle}
             </h1>
             <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted-foreground">{t.heroBody}</p>
+            <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
+              <a href={`#${CONTACT_ID}`} className={`inline-flex min-h-12 items-center justify-center rounded-full bg-white px-6 text-[15px] font-medium text-black transition-colors duration-200 hover:bg-white/85 ${focusRing}`}>
+                {t.heroCta}
+              </a>
+              <a href="#how" className={`nav-link inline-flex min-h-11 items-center text-sm font-medium text-foreground ${focusRing}`}>
+                <span className="nav-link-label">{t.heroHow}</span>
+              </a>
+            </div>
           </div>
         </div>
       </Container>
@@ -25,7 +33,7 @@ export function Hero({ t }: SectionProps) {
       <div className="mt-10 md:mt-14">
         <WidePanel
           id="hero-panel"
-          className="flex items-center justify-center px-4 py-10 md:p-16"
+          className="py-10 md:py-16"
           background={
             <>
               <div className="absolute inset-0 bg-panel" />
@@ -34,7 +42,16 @@ export function Hero({ t }: SectionProps) {
             </>
           }
         >
-          <HeroPhone p={t.heroPhone} />
+          <figure className="flex flex-col items-center">
+            <Shot
+              name="client-home"
+              alt={t.shots.home}
+              eager
+              sizes="(min-width: 768px) 320px, min(72vw, 300px)"
+              className="hero-shot w-[min(72vw,300px)] md:w-[320px]"
+            />
+            <figcaption className="mt-5 max-w-[34ch] text-center text-sm text-white/80">{t.shots.heroCaption}</figcaption>
+          </figure>
         </WidePanel>
       </div>
     </section>
