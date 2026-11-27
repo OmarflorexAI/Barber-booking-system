@@ -31,6 +31,20 @@ A grilling with the user (R1–R41) settled a simpler product. The full decision
    - remove the hero phone and use a real screenshot of `demo-shop`
    - merge Why + Facts and Setup + First month
 
+**Step 1 DONE 2026-11-26 (QA 8/8 PASS):**
+- **Data:** migration `20261126090000_client_home.sql` is applied to dev. `getShopCatalog` returns the tagline, accent, social links, contact email, Service photo and description, and each Barber's `nextFreeAt` (existing `computeSlots`, 14 days, stops early).
+- **Pages:**
+  - `/b/<slug>` is the one-scroll home (`home.tsx`, a server component).
+  - Booking moved to `/b/<slug>/book?barber=<id|any>&service=<id>`. It is the old pager, which skips steps the Client already chose.
+  - The 8 accent presets are in `globals.css` (`[data-accent]`, contrast ratios in a comment).
+  - `shop-header.tsx` is deleted.
+- **Tests:** 235 unit and engine tests pass. E2E: 71 pass, and only the known `book-pay-online` fails.
+- **Open:**
+  - `/m` doesn't carry the accent yet (`getBookingByToken` must return `accent`); do it in step 2.
+  - Owners can't edit the new fields until step 4.
+  - The demo Instagram handle is made up; waiting on the user.
+  - Spanish "mañana" is lowercase.
+
 The audit items under "START HERE" below still need the user. The simplified flow doesn't replace them.
 
 ### Done 2026-11-26 (later): six milestones (user's list)
