@@ -1,6 +1,22 @@
 # Progress: Barber Master (booking system)
 
-Last updated: 2026-11-26 (night), the simplified-flow plan (see "NEXT" below). Before that, 2026-11-26 (later): six milestones from the user: premium dropdowns, edit/delete Bookings in Today, smooth sidebar and tabs, the Hours & closed days page, and the landing no longer links to a live booking page (below). Everything under "START HERE" that needs the user still does. Source of requirements: `Barbershop Booking System PRD.md`.
+Last updated: 2026-11-27 (end of session). Simplified flow steps 1 (Client home), 2 (one-screen booking) and 6 (landing rebuild) are done, committed and pushed (details under "NEXT" below).
+
+**Start here next session (user, 2026-11-27):**
+1. **Step 3, Owner Home:**
+   - day switcher; Today / Confirmed / Pending / Cancelled tiles; Barber chips
+   - **Earned today** (Done Bookings plus online payments, split Cash · Zelle · Card)
+   - marking a Booking Done asks Cash · Zelle · Card (a new payment-method field on bookings)
+   - split it into small jobs (data, then UI), then QA, like steps 1 and 2
+2. **Then step 4** (the Bookings, Clients, Services and Profile tabs, Barber alerts by Email/Text with Telegram removed, and the note in the alert). **Then step 5** (Offers).
+3. **After steps 3–4:** update the landing's How it works (earnings, alert channel) and re-run `npm run landing:shots`.
+
+**Waiting on the user:**
+- the Spanish word for a line-up in the note hint (now "Diseño, cerquillo…")
+- the made-up demo Instagram handle (`freshcutsbarbershop`): keep it, replace it or remove it
+- whether to turn off Pay now and the texts notice on `demo-shop` and retake the landing shots
+
+Before that, 2026-11-26 (night): the simplified-flow plan. Before that, 2026-11-26 (later): six milestones from the user: premium dropdowns, edit/delete Bookings in Today, smooth sidebar and tabs, the Hours & closed days page, and the landing no longer links to a live booking page (below). Everything under "START HERE" that needs the user still does. Source of requirements: `Barbershop Booking System PRD.md`.
 
 ## Where we are
 
