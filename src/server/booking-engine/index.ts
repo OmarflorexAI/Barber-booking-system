@@ -42,6 +42,9 @@ export type Actor =
 
 export type PaymentMethod = "in_person" | "online";
 
+/** How a Done (arrived) Booking was paid at the Shop; null until recorded. */
+export type PaidWith = "cash" | "zelle" | "card";
+
 export type Slot = { startsAt: string; time: string; barberIds: string[] };
 
 export type BookingSummary = {
@@ -56,6 +59,7 @@ export type BookingSummary = {
   priceCents: number;
   paymentMethod: PaymentMethod;
   paymentStatus: "unpaid" | "paid" | "refunded";
+  paidWith: PaidWith | null;
 };
 
 type Db = ISql;
@@ -127,6 +131,7 @@ type BookingRow = {
   price_cents: number;
   payment_method: PaymentMethod;
   payment_status: "unpaid" | "paid" | "refunded";
+  paid_with: PaidWith | null;
   client_note: string;
 };
 
@@ -155,12 +160,18 @@ const toSummary = (b: BookingRow): BookingSummary => ({
   priceCents: b.price_cents,
   paymentMethod: b.payment_method,
   paymentStatus: b.payment_status,
+  paidWith: b.paid_with,
 });
 
 // ------------------------------------------------------------------ helpers
 
 export function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
+}
+
+const PAID_WITH: readonly PaidWith[] = ["cash", "zelle", "card"];
+function assertPaidWith(v: PaidWith | null | undefined) {
+  if (v != null && !PAID_WITH.includes(v)) throw invalid("Unknown payment method.");
 }
 
 /** Special price applies while the deal has not ended at the moment of booking. */
@@ -1013,15 +1024,39 @@ export function createBookingEngine(sql: Sql, opts: { manageLinkSecret: string }
     }
   }
 
-  async function setAttendance(args: { userId: string; bookingId: string; status: "arrived" | "no_show" }) {
+  /**
+   * Mark a Booking Done ('arrived') or a no-show. Done records how it was paid: a Booking
+   * paid online is always 'card' (the input is ignored); otherwise the method is optional
+   * (a quick tap can leave it for later, see setPaidWith). A no-show never has a method.
+   */
+  async function setAttendance(args: { userId: string; bookingId: string; status: "arrived" | "no_show"; paidWith?: PaidWith | null }) {
+    assertPaidWith(args.paidWith);
     return sql.begin(async (tx) => {
       const [b] = await tx<BookingRow[]>`select * from public.bookings where id = ${args.bookingId} for update`;
       if (!b) throw notFound("Booking");
       await authorizeForBarber(tx, args.userId, b.shop_id, b.barber_id);
       if (b.status === "cancelled") throw new BookingError("BOOKING_NOT_ACTIVE", "This booking was cancelled.");
       if (b.status === "pending_payment") throw new BookingError("BOOKING_NOT_ACTIVE", "This booking is still waiting for its payment.");
+      const paidWith: PaidWith | null =
+        args.status !== "arrived" ? null : b.payment_status === "paid" ? "card" : (args.paidWith ?? null);
       const [updated] = await tx<BookingRow[]>`
-        update public.bookings set status = ${args.status} where id = ${b.id} returning *
+        update public.bookings set status = ${args.status}, paid_with = ${paidWith} where id = ${b.id} returning *
+      `;
+      return toSummary(updated);
+    });
+  }
+
+  /** Add or change how a Done Booking (or Walk-in) was paid. A Booking paid online stays 'card'. */
+  async function setPaidWith(args: { userId: string; bookingId: string; paidWith: PaidWith }) {
+    assertPaidWith(args.paidWith);
+    return sql.begin(async (tx) => {
+      const [b] = await tx<BookingRow[]>`select * from public.bookings where id = ${args.bookingId} for update`;
+      if (!b) throw notFound("Booking");
+      await authorizeForBarber(tx, args.userId, b.shop_id, b.barber_id);
+      if (b.status !== "arrived") throw new BookingError("BOOKING_NOT_ACTIVE", "Only a booking marked done has a payment method.");
+      if (b.payment_status === "paid" && args.paidWith !== "card") throw invalid("This booking was paid online by card.");
+      const [updated] = await tx<BookingRow[]>`
+        update public.bookings set paid_with = ${args.paidWith} where id = ${b.id} returning *
       `;
       return toSummary(updated);
     });
@@ -1039,7 +1074,7 @@ export function createBookingEngine(sql: Sql, opts: { manageLinkSecret: string }
       }
       await lockBarberCalendar(tx, b.barber_id);
       const [updated] = await tx<BookingRow[]>`
-        update public.bookings set status = 'confirmed' where id = ${b.id} returning *
+        update public.bookings set status = 'confirmed', paid_with = null where id = ${b.id} returning *
       `;
       return toSummary(updated);
     });
@@ -1059,7 +1094,7 @@ export function createBookingEngine(sql: Sql, opts: { manageLinkSecret: string }
       await lockBarberCalendar(tx, b.barber_id);
       const [updated] = await tx<BookingRow[]>`
         update public.bookings
-        set status = 'cancelled', cancelled_by = ${role.owner ? "owner" : "barber"}, cancelled_at = ${args.now}
+        set status = 'cancelled', cancelled_by = ${role.owner ? "owner" : "barber"}, cancelled_at = ${args.now}, paid_with = null
         where id = ${b.id} returning *
       `;
       return toSummary(updated);
@@ -1204,6 +1239,7 @@ export function createBookingEngine(sql: Sql, opts: { manageLinkSecret: string }
     editBookingAsStaff,
     logWalkIn,
     setAttendance,
+    setPaidWith,
     undoAttendance,
     removeWalkIn,
     addBarberDayOff,
