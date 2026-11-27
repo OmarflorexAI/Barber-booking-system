@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { config } from "dotenv";
 import { expect, test, type Page } from "@playwright/test";
+import { chooseBarber, chooseHaircut, confirmButton, pickFirstTime } from "./booking-helpers";
 import postgres from "postgres";
 
 config({ path: ".env.local", quiet: true });
@@ -56,23 +57,12 @@ async function signIn(page: Page) {
   await expect(page).toHaveURL(/\/app\/day/);
 }
 
-/** /b up to the details step (Service, Barber, the first day with a free time). */
+/** /b with a haircut, Dre and the first free time picked. */
 async function toDetails(page: Page) {
   await page.goto(`/b/${shop.slug}/book`);
-  await page.getByRole("button", { name: /^Haircut\b/ }).first().click();
-  await page.getByRole("button", { name: /Dre/ }).click();
-  const days = page.getByRole("tab");
-  for (let i = 1; i < 10; i++) {
-    await days.nth(i).click();
-    const slot = page.getByRole("button", { name: /^\d{1,2}:\d{2}\s?(AM|PM)$/ }).first();
-    await expect(slot.or(page.getByText("No free times this day"))).toBeVisible();
-    if (await slot.isVisible()) {
-      await slot.click();
-      await expect(page.getByLabel("Your name")).toBeVisible();
-      return;
-    }
-  }
-  throw new Error("no free day found");
+  await chooseHaircut(page, /^Haircut\b/);
+  await chooseBarber(page, /Dre/);
+  await pickFirstTime(page);
 }
 
 async function axe(page: Page, rules?: string[]) {
@@ -87,8 +77,8 @@ async function axe(page: Page, rules?: string[]) {
 test("a Free Shop: no online payment on /b, Pro tags and the upgrade sheet in Settings", async ({ page, context }) => {
   test.setTimeout(120_000);
   await toDetails(page);
-  await expect(page.getByText("Pay now by card")).toHaveCount(0);
-  await expect(page.getByText(/Payment:\s*Pay at the shop/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Pay now" })).toHaveCount(0);
+  await expect(confirmButton(page)).toHaveText(/^Confirm for \d{1,2}:\d{2}\s?(AM|PM)$/);
 
   await signIn(page);
   await page.goto("/app/settings");
@@ -141,7 +131,8 @@ test("switched to Pro: Settings shows the Pro plan with no tags, and /b offers c
   await sql`update public.shops set plan = 'pro', payments_enabled = true, payment_account_id = 'acct_e2e_plans' where id = ${shop.id}`;
 
   await toDetails(page);
-  await expect(page.getByText("Pay now by card")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Pay now" })).toBeVisible();
+  await expect(confirmButton(page)).toHaveText("Pay at the shop");
 
   await signIn(page);
   await page.goto("/app/settings");

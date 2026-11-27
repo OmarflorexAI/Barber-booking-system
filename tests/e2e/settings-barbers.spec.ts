@@ -110,9 +110,11 @@ async function avatarObjects() {
 /** Opens /b, picks Haircut and returns whether a Barber button with this name is offered. */
 async function onBookingPage(page: Page, name: string) {
   await page.goto(`/b/${shop.slug}/book`);
-  await page.getByRole("button", { name: /^Haircut\b/ }).first().click();
-  await expect(page.getByRole("button", { name: /Carlos/ })).toBeVisible();
-  return page.getByRole("button", { name: new RegExp(name) }).count();
+  await page.getByRole("list", { name: "Choose a haircut" }).getByRole("button", { name: /^Haircut\b/ }).first().click();
+  await page.getByRole("button", { name: "Change barber" }).click();
+  const list = page.getByRole("list", { name: "Choose your barber" });
+  await expect(list.getByRole("button", { name: /Carlos/ })).toBeVisible();
+  return list.getByRole("button", { name: new RegExp(name) }).count();
 }
 
 test("the Owner adds Luis with a photo, he becomes bookable, then deletes him", async ({ page, browser }) => {

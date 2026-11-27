@@ -175,7 +175,9 @@ test("the Owner fills in Luis's profile and a Spanish-reading Client sees it on 
   expect(html).not.toContain("7185550142");
   expect(html).not.toContain("555-0142");
 
-  await client.getByRole("button", { name: /^Corte\b/ }).first().click();
+  // One screen: pick the haircut from its list, then open the Barber list with "Cambiar".
+  await client.getByRole("list", { name: "Elige un corte" }).getByRole("button", { name: /^Corte\b/ }).first().click();
+  await client.getByRole("button", { name: "Cambiar barbero" }).click();
   const luisRow = client.getByRole("listitem").filter({ has: client.getByRole("button", { name: /Luis/ }) });
   await expect(luisRow).toContainText("$30");
   await luisRow.getByRole("button", { name: "Ver trabajos" }).click();
@@ -191,12 +193,13 @@ test("the Owner fills in Luis's profile and a Spanish-reading Client sees it on 
 
   // Next Monday's first free time is 10:00, written the way the page writes times in Spanish.
   await book.click();
-  await client.getByRole("tablist").getByRole("tab").nth(daysToNextMonday()).click();
+  await expect(client.getByRole("region", { name: "Barbero" })).toContainText("Luis");
+  await client.getByRole("group", { name: "Día" }).getByRole("button").nth(daysToNextMonday()).click();
   const ten = await client.evaluate(() =>
     new Date(Date.UTC(2000, 0, 1, 10, 0)).toLocaleTimeString("es-US", { timeZone: "UTC", hour: "numeric", minute: "2-digit" }),
   );
   // The first time pill under the day parts (Mañana / Tarde / Noche), skipping the theme toggle.
-  const firstSlot = client.locator("section:has(> h3) button[aria-pressed]").first();
+  const firstSlot = client.locator("main .c-time").first();
   await expect(firstSlot).toHaveText(ten);
   await ctx.close();
 });

@@ -1,6 +1,7 @@
 import { config } from "dotenv";
 import { expect, test, type Page } from "@playwright/test";
 import postgres from "postgres";
+import { chooseBarber, chooseHaircut, confirmButton, timeButtons } from "./booking-helpers";
 
 config({ path: ".env.local", quiet: true });
 
@@ -24,18 +25,12 @@ test.afterAll(async () => {
 
 async function goToFirstFreeSlot(page: Page) {
   await page.goto("/b/demo-shop/book");
-  await page.getByRole("button", { name: /^Haircut\b/ }).first().click();
-  await page.getByRole("button", { name: /Carlos/ }).click();
-  // Skip today (it may be late or Sunday); take the first later day that has times.
-  const days = page.getByRole("tab");
-  for (let i = 1; i < 10; i++) {
-    await days.nth(i).click();
-    const slot = page.getByRole("button", { name: /^\d{1,2}:\d{2}\s?(AM|PM)$/ }).first();
-    const empty = page.getByText("No free times this day");
-    await expect(slot.or(empty)).toBeVisible();
-    if (await slot.isVisible()) return (await slot.textContent())!.trim();
-  }
-  throw new Error("no free day found");
+  await chooseHaircut(page, /^Haircut\b/);
+  await chooseBarber(page, /Carlos/);
+  // The screen opens on the first day with a free time.
+  const slot = timeButtons(page).first();
+  await expect(slot).toBeVisible();
+  return (await slot.textContent())!.trim();
 }
 
 test("two Clients race for one Slot: exactly one gets it", async ({ browser }) => {
@@ -50,12 +45,11 @@ test("two Clients race for one Slot: exactly one gets it", async ({ browser }) =
     await page.getByRole("button", { name: timeA, exact: true }).click();
     await page.getByLabel("Your name").fill(`${TAG} ${n}`);
     await page.getByLabel("Mobile phone").fill(`(718) 555-0${100 + n}`);
-    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); // the button shows once the end of the page is reached
   }
   // Let the bot check (Cloudflare's always-pass test key) issue its tokens.
   await a.waitForTimeout(3000);
 
-  await Promise.all([a.getByRole("button", { name: "Book now" }).click(), b.getByRole("button", { name: "Book now" }).click()]);
+  await Promise.all([confirmButton(a).click(), confirmButton(b).click()]);
 
   const booked = (p: Page) => p.getByRole("heading", { name: "You're booked" });
   const taken = (p: Page) => p.getByText("That time was just taken. Please pick another.");
@@ -65,7 +59,7 @@ test("two Clients race for one Slot: exactly one gets it", async ({ browser }) =
   const results = [await booked(a).isVisible(), await booked(b).isVisible()];
   expect(results.filter(Boolean)).toHaveLength(1);
 
-  // The loser is back on the time step and the taken time is gone.
+  // The loser stays on the screen with fresh times: the taken time is gone.
   const loser = results[0] ? b : a;
   await expect(loser.getByRole("button", { name: timeA, exact: true })).toHaveCount(0);
 });

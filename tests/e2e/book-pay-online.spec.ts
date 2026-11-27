@@ -1,11 +1,12 @@
 import { config } from "dotenv";
 import { expect, test } from "@playwright/test";
 import postgres from "postgres";
+import { chooseBarber, chooseHaircut, pickFirstTime } from "./booking-helpers";
 
 config({ path: ".env.local", quiet: true });
 
 /**
- * Journey "book and pay online" (U1): a Client books at /b/demo-shop choosing "Pay now by card",
+ * Journey "book and pay online" (U1): a Client books at /b/demo-shop pressing "Pay now",
  * pays on Stripe's hosted Checkout (test mode, card 4242…), comes back to /m/<token>?paid=1
  * and sees the Booking confirmed once the webhook lands (needs `npm run stripe:listen`).
  * A random name and 212-555-01xx phone keep repeated runs clear of the 2-unpaid limit.
@@ -26,28 +27,13 @@ test.afterAll(async () => {
 test("book, pay online by card, and land confirmed", async ({ page }) => {
   test.setTimeout(180_000);
   await page.goto("/b/demo-shop/book");
-  await page.getByRole("button", { name: /^Haircut\b/ }).first().click();
-  await page.getByRole("button", { name: /Dre/ }).click();
-
-  // A day a few days ahead that has free times.
-  const days = page.getByRole("tab");
-  let picked = false;
-  for (let i = 3; i < 14 && !picked; i++) {
-    await days.nth(i).click();
-    const slot = page.getByRole("button", { name: /^\d{1,2}:\d{2}\s?(AM|PM)$/ }).first();
-    await expect(slot.or(page.getByText("No free times this day"))).toBeVisible();
-    if (await slot.isVisible()) {
-      await slot.click();
-      picked = true;
-    }
-  }
-  expect(picked, "no free day found").toBe(true);
+  await chooseHaircut(page, /^Haircut\b/);
+  await chooseBarber(page, /Dre/);
+  await pickFirstTime(page);
 
   await page.getByLabel("Your name").fill(`${TAG} ${Math.random().toString(36).slice(2, 7)}`);
   await page.getByLabel("Mobile phone").fill(`(212) 555-01${String(Math.floor(Math.random() * 100)).padStart(2, "0")}`);
-  await page.getByText("Pay now by card").click();
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); // the button shows once the end of the page is reached
-  const go = page.getByRole("button", { name: "Continue to payment" });
+  const go = page.getByRole("button", { name: "Pay now" });
   await expect(go).toBeEnabled({ timeout: 20_000 }); // waits for the bot check
   await go.click();
 
