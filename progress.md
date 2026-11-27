@@ -1,15 +1,24 @@
 # Progress: Barber Master (booking system)
 
-Last updated: 2026-11-27 (end of session). Simplified flow steps 1 (Client home), 2 (one-screen booking) and 6 (landing rebuild) are done, committed and pushed (details under "NEXT" below).
+Last updated: 2026-11-27. Simplified flow steps 1, 2, 3 (Owner Home) and 6 are done; steps 3 and the reference restyle of four pages are not committed yet (details below).
 
-**Start here next session (user, 2026-11-27):**
-1. **Step 3, Owner Home:**
-   - day switcher; Today / Confirmed / Pending / Cancelled tiles; Barber chips
-   - **Earned today** (Done Bookings plus online payments, split Cash · Zelle · Card)
-   - marking a Booking Done asks Cash · Zelle · Card (a new payment-method field on bookings)
-   - split it into small jobs (data, then UI), then QA, like steps 1 and 2
-2. **Then step 4** (the Bookings, Clients, Services and Profile tabs, Barber alerts by Email/Text with Telegram removed, and the note in the alert). **Then step 5** (Offers).
-3. **After steps 3–4:** update the landing's How it works (earnings, alert channel) and re-run `npm run landing:shots`.
+**Step 3, Owner Home: DONE 2026-11-27 (QA 9/9 PASS), on `/app/day` (step 4 renames the tabs).**
+- Data: migration `20261127090000_booking_paid_with.sql` (applied to dev) adds `bookings.paid_with` (cash/zelle/card, only when status = 'arrived'). Engine: `setAttendance(..., paidWith?)` (online-paid is always card), new `setPaidWith`, undo/cancel/removeWalkIn clear it. Actions `setAttendanceAction(id, status, paidWith?)`, `setPaidWithAction`. Pure `summarizeDay` in `src/app/app/day/summary.ts`.
+- UI: four tiles (Today/All · Confirmed · Pending · Cancelled) filter the list via `?show=`; cancelled rows read-only; Owner-only **Earned today** card (Cash · Zelle · Card, "N done without a payment method", Reports link); Done asks "How did they pay?"; paid online skips it; Done rows and Walk-ins get Add/Change payment. "Arrived" relabelled **Done / Completada**.
+- Tests: unit 35, engine 222 (+ `paid-with.test.ts`), `day.spec.ts` 9/9. Screens in `.impeccable/review/step3-*.png`.
+- Rules chosen (user can change): an online-paid Booking counts as Card in Earned as soon as it's paid, even if still upcoming or a no-show (the money is in); Confirmed includes Done; the Earned card sits under the tiles (beside them on desktop).
+- Low, open: a Done row with `paid_with='card'` that is later refunded would still count (can't happen today: refunds come from cancel, which clears it).
+
+**Reference restyle 2026-11-27 (user: "follow the reference images", QA PASS on all four pages, not committed yet).** The user rejected step 6's hero (a framed screenshot still read as "the phone") and asked that their three mockups shape every page, keeping the Apple feel. Answers: references shape the landing, Client home, booking and Owner Home; the landing hero is a photo with no device; the mockups' colors win (colored status tiles, red buttons, soft glows). Recorded in DESIGN.md ("Reversed by the user 2026-11-27"). References saved (gitignored) in `.impeccable/review/refs/ref-{owner-home,booking,client-home}.jpg`.
+- Landing hero: full-bleed `pricing-red-chairs.webp`, centered headline, red CTA, 4-step glass strip; Velaris/WidePanel/Shot gone from the hero.
+- Client home: dark photo hero (textured fallback), 4-step strip, tall Barber photo cards, haircut photo tiles, shared `shop-footer.tsx`. Still no ratings and no bottom bar.
+- Booking: step indicator, chosen Barber/Service cards, date + time cards, green summary card, "Add a note" row, "Confirm my booking" (the time left the button label).
+- Owner Home: blue/green/amber/red tiles, Barber chips with face + day count, one table from 1024px (Payment and Status columns; the per-Barber columns are gone), "Day summary" card.
+- e2e (one spec at a time): all pass except settings-shop, one sidebar and one dashboard test that hit the Supabase sign-in rate limit; rerun those. demo-shop now has a cover and 5 Service photos (free Unsplash License, credited in THIRD_PARTY_NOTICES.md, uploaded to `shop-media` on the dev DB; `seed.sql` unchanged, so a fresh seed has no photos); Barbers stay on initials (no stranger portraits). Open: a stray demo Barber "Lenin" exists in the dev DB but not in the seed; `next.config.ts` has no `images.remotePatterns` for Supabase Storage (images are `unoptimized`).
+
+**Start here next session:**
+1. **Step 4** (the Bookings, Clients, Services and Profile tabs, Barber alerts by Email/Text with Telegram removed, and the note in the alert). **Then step 5** (Offers).
+2. **After step 4:** update the landing's How it works (earnings, alert channel) and re-run `npm run landing:shots`.
 
 **Waiting on the user:**
 - the Spanish word for a line-up in the note hint (now "Diseño, cerquillo…")

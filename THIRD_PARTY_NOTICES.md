@@ -42,6 +42,17 @@ The landing photos in `public/landing/photos/` are from Unsplash, used under the
 | `setup-street-pole.webp` | Arnaud Padalle | https://unsplash.com/photos/MgepwCgs3Xs |
 | `pricing-red-chairs.webp` | JJ Shev | https://unsplash.com/photos/VrxWLZnCcBA |
 
+The demo Shop (`demo-shop`, "Fresh Cuts Barbershop") photos are also from Unsplash under the Unsplash License. They are stored in the `shop-media` Storage bucket under the demo Shop's folder (not in the repo):
+
+| Use | Photographer | Photo |
+|---|---|---|
+| Demo Shop cover | Barney Goodman | https://unsplash.com/photos/AXurvQTtO3Y |
+| Demo Service photo: Haircut | Peter Vimalis | https://unsplash.com/photos/CMt1rgM5Y0I |
+| Demo Service photo: Skin fade | Tá Focando | https://unsplash.com/photos/YDOc9F6HUFA |
+| Demo Service photo: Beard trim | David Cano Soriano | https://unsplash.com/photos/02yJ27pwyAs |
+| Demo Service photo: Haircut + beard | Agustin Fernandez | https://unsplash.com/photos/1Pmp9uxK8X8 |
+| Demo Service photo: Kids cut (under 12) | Kawê Rodrigues | https://unsplash.com/photos/iGf2nAz7QZg |
+
 ## Fonts
 
 - **Geist** and **Geist Mono** by Vercel, licensed under the [SIL Open Font License 1.1](https://github.com/vercel/geist-font/blob/main/LICENSE.TXT). Loaded with `next/font/google` (`src/app/layout.tsx`).
