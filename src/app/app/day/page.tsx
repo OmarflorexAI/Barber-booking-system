@@ -39,6 +39,7 @@ type BookingRecord = {
   created_at: string;
   price_cents: number;
   payment_status: "unpaid" | "paid" | "refunded";
+  client_note: string;
   clients: { name: string; phone_e164: string } | null;
   services: { name_en: string; name_es: string } | null;
 };
@@ -93,7 +94,7 @@ async function Day({ searchParams }: { searchParams: Promise<Record<string, stri
     ? await Promise.all([
         supabase
           .from("bookings")
-          .select("id, barber_id, service_id, kind, status, starts_at, ends_at, created_at, price_cents, payment_status, clients(name, phone_e164), services(name_en, name_es)")
+          .select("id, barber_id, service_id, kind, status, starts_at, ends_at, created_at, price_cents, payment_status, client_note, clients(name, phone_e164), services(name_en, name_es)")
           .in("barber_id", ids)
           .gte("starts_at", start.toISOString())
           .lt("starts_at", end.toISOString())
@@ -143,6 +144,7 @@ async function Day({ searchParams }: { searchParams: Promise<Record<string, stri
       phone: b.clients?.phone_e164 ?? null,
       phoneLabel: b.clients?.phone_e164 ? formatPhone(b.clients.phone_e164) : null,
       service: name(b.services),
+      note: b.client_note ?? "",
       isNew: b.kind === "booking" && b.status === "confirmed" && now - new Date(b.created_at).getTime() < NEW_WINDOW_MS,
     };
   });

@@ -21,6 +21,8 @@ export type DayRow = {
   phone: string | null;
   phoneLabel: string | null;
   service: string;
+  /** The Client's note from booking (R14); "" when none. */
+  note: string;
   /** Booked online by the Client in the last 2 hours. */
   isNew: boolean;
 };

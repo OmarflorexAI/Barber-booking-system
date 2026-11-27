@@ -127,7 +127,21 @@ type BookingRow = {
   price_cents: number;
   payment_method: PaymentMethod;
   payment_status: "unpaid" | "paid" | "refunded";
+  client_note: string;
 };
+
+/** R14: the Client's note on a Booking is at most this many characters (DB check too). */
+export const NOTE_MAX = 200;
+
+/** Trims the Client's note, turns line breaks and tabs into spaces and drops other control characters. */
+export function cleanNote(raw: string | undefined | null): string {
+  if (!raw) return "";
+  return raw
+    .replace(/[\t\n\r\p{Zl}\p{Zp}]+/gu, " ")
+    .replace(/[\u0000-\u001f\u007f-\u009f]/g, "")
+    .replace(/ {2,}/g, " ")
+    .trim();
+}
 
 const toSummary = (b: BookingRow): BookingSummary => ({
   id: b.id,
@@ -589,10 +603,14 @@ export function createBookingEngine(sql: Sql, opts: { manageLinkSecret: string }
     paymentMethod: PaymentMethod;
     /** The language the Client booked in; their texts use it. */
     locale?: Locale;
+    /** Optional note from the Client (R14). Trimmed, control characters stripped; over 200 characters is rejected. */
+    note?: string;
     now: Date;
   }): Promise<{ booking: BookingSummary; manageToken: string }> {
     const { shopId, serviceId, startsAt, now } = args;
     if (args.locale !== undefined && args.locale !== "en" && args.locale !== "es") throw invalid("Unknown language.");
+    const note = cleanNote(args.note);
+    if (note.length > NOTE_MAX) throw invalid("Please keep the note under 200 characters.");
     const name = args.client.name.trim().replace(/\s+/g, " ");
     if (name.length < 1 || name.length > 80) throw invalid("Please enter your name.");
     const phone = normalizePhone(args.client.phone);
@@ -667,12 +685,12 @@ export function createBookingEngine(sql: Sql, opts: { manageLinkSecret: string }
           const [b] = await tx<BookingRow[]>`
             insert into public.bookings
               (id, shop_id, barber_id, service_id, client_id, kind, status, hold_expires_at, starts_at, ends_at, blocked_until,
-               price_cents, payment_method, manage_token_hash, locale)
+               price_cents, payment_method, manage_token_hash, locale, client_note)
             values
               (${id}, ${shopId}, ${offer.barberId}, ${serviceId}, ${client.id}, 'booking',
                ${online ? "pending_payment" : "confirmed"}, ${online ? new Date(now.getTime() + RULES.paymentHoldMin * MINUTE) : null},
                ${startsAt}, ${endsAt}, ${blockedUntil},
-               ${offer.priceCents}, ${args.paymentMethod}, ${hashToken(token)}, ${args.locale ?? "en"})
+               ${offer.priceCents}, ${args.paymentMethod}, ${hashToken(token)}, ${args.locale ?? "en"}, ${note})
             returning *
           `;
 
@@ -1091,11 +1109,12 @@ export function createBookingEngine(sql: Sql, opts: { manageLinkSecret: string }
         name_en: string;
         name_es: string;
         client_name: string | null;
+        accent: Accent;
         cancelled_by: "client" | "barber" | "owner" | "admin" | "system" | null;
         hold_expires_at: Date | null;
       })[]
     >`
-      select b.*, s.cancel_cutoff_minutes, s.timezone, s.name as shop_name, s.phone as shop_phone, s.address as shop_address, s.slug as shop_slug,
+      select b.*, s.cancel_cutoff_minutes, s.timezone, s.name as shop_name, s.phone as shop_phone, s.address as shop_address, s.slug as shop_slug, s.accent,
              br.display_name as barber_name, br.photo_url as barber_photo_url, sv.name_en, sv.name_es, c.name as client_name
       from public.bookings b
       join public.shops s on s.id = b.shop_id
@@ -1113,6 +1132,10 @@ export function createBookingEngine(sql: Sql, opts: { manageLinkSecret: string }
       barberPhotoUrl: b.barber_photo_url,
       serviceName: { en: b.name_en, es: b.name_es },
       clientName: b.client_name,
+      /** The Client's note from booking (R14); "" when none. */
+      clientNote: b.client_note,
+      /** The Shop's accent key (R39), for `data-accent` on the page. */
+      accent: b.accent,
       /** Who cancelled it; "system" = the payment hold ran out unpaid and the time was released. */
       cancelledBy: b.cancelled_by,
       /** While `pending_payment`: when the 10-minute hold ends. */

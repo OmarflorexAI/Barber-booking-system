@@ -31,6 +31,11 @@ A grilling with the user (R1–R41) settled a simpler product. The full decision
    - remove the hero phone and use a real screenshot of `demo-shop`
    - merge Why + Facts and Setup + First month
 
+**Step 2 IN PROGRESS 2026-11-27 (built, not fully verified):**
+- **Built:** `booking-flow.tsx` is the one-screen booking (Barber → haircut → 14 days → times → summary → note → name/phone, Client remembered in `localStorage`, Confirm or Pay now / Pay at the shop, done screen with .ics and Google Calendar). The Client note (R14): migration `20261126100000_booking_client_note.sql` (**applied to dev**), engine `cleanNote` / `NOTE_MAX` (200), action error `NOTE_TOO_LONG`, note shown on the Today board and on `/m`. `/m` now carries the Shop's accent.
+- **Checked (cloud session, no `.env.local`):** typecheck, lint, `npm run test:unit` (28/28).
+- **Not yet run:** engine tests (incl. new `tests/engine/client-note.test.ts`) and e2e need `DATABASE_URL`; run `npm test` and `npm run e2e` on the desktop, then a copy review and QA before calling step 2 done.
+
 **Step 1 DONE 2026-11-26 (QA 8/8 PASS):**
 - **Data:** migration `20261126090000_client_home.sql` is applied to dev. `getShopCatalog` returns the tagline, accent, social links, contact email, Service photo and description, and each Barber's `nextFreeAt` (existing `computeSlots`, 14 days, stops early).
 - **Pages:**

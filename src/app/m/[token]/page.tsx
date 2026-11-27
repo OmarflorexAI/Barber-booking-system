@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { ClientShell } from "@/components/client-shell";
 import { Notice } from "@/components/notice";
 import { PayTag } from "@/components/pay-tag";
+import { DEFAULT_ACCENT, isAccent, type Accent } from "@/lib/accents";
 import { formatCutoff, formatMoney, type Dictionary, type Locale } from "@/lib/i18n/dictionaries";
 import { getDictionary } from "@/lib/i18n/server";
 import { formatPhone } from "@/lib/phone";
@@ -82,7 +83,7 @@ async function Manage({
   const inactive = view === "cancelled" || view === "expired" || view === "past";
 
   return (
-    <Shell locale={locale} t={t} shop={shop}>
+    <Shell locale={locale} t={t} shop={shop} accent={isAccent(data.accent) ? data.accent : DEFAULT_ACCENT}>
       <Summary data={data} view={view} locale={locale} t={t} serviceName={serviceName} price={price} inactive={inactive} />
 
       {view === "booked" && (
@@ -195,11 +196,26 @@ async function Manage({
 const stagger = (i: number) => ({ "--i": i }) as React.CSSProperties;
 
 /** The shared Client frame (glass bar, footer); here the h1 is the Booking's status, so the Shop name is a <p>. */
-function Shell({ locale, t, shop, children }: { locale: Locale; t: Dictionary; shop: { name: string; address: string | null; phone: string | null } | null; children: React.ReactNode }) {
+function Shell({
+  locale,
+  t,
+  shop,
+  accent = DEFAULT_ACCENT,
+  children,
+}: {
+  locale: Locale;
+  t: Dictionary;
+  shop: { name: string; address: string | null; phone: string | null } | null;
+  accent?: Accent;
+  children: React.ReactNode;
+}) {
   return (
-    <ClientShell locale={locale} t={t} shop={shop} shopNameAs="p">
-      <div className="flex flex-1 flex-col gap-4 pb-2">{children}</div>
-    </ClientShell>
+    // The Shop's accent, as on /b (globals.css → "Client page accent"); `contents` keeps the layout untouched.
+    <div data-accent={accent} className="contents">
+      <ClientShell locale={locale} t={t} shop={shop} shopNameAs="p">
+        <div className="flex flex-1 flex-col gap-4 pb-2">{children}</div>
+      </ClientShell>
+    </div>
   );
 }
 

@@ -2,7 +2,7 @@
 
 import { headers } from "next/headers";
 import { z } from "zod";
-import { isBookingError } from "@/server/booking-engine";
+import { cleanNote, isBookingError, NOTE_MAX } from "@/server/booking-engine";
 import { drainSoon } from "@/server/drain-soon";
 import { bookingEngine } from "@/server/engine";
 import { payments } from "@/server/senders";
@@ -20,6 +20,8 @@ const Input = z.object({
   paymentMethod: z.enum(["in_person", "online"]),
   locale: z.enum(["en", "es"]).default("en"),
   turnstileToken: z.string().optional(),
+  // The Client's note (R14). Loose here; the engine cleans it and holds the 200 limit.
+  note: z.string().max(2000).optional(),
 });
 
 export type CreateBookingResult =
@@ -31,9 +33,12 @@ export async function createBookingAction(raw: z.input<typeof Input>): Promise<C
   const parsed = Input.safeParse(raw);
   if (!parsed.success) {
     const emailBad = parsed.error.issues.some((i) => i.path[0] === "email");
-    return { ok: false, code: emailBad ? "INVALID_EMAIL" : "INVALID_INPUT" };
+    const noteBad = parsed.error.issues.some((i) => i.path[0] === "note");
+    return { ok: false, code: emailBad ? "INVALID_EMAIL" : noteBad ? "NOTE_TOO_LONG" : "INVALID_INPUT" };
   }
   const input = parsed.data;
+  // The engine says INVALID_INPUT for a long note too; name it so the Client knows what to fix.
+  if (cleanNote(input.note).length > NOTE_MAX) return { ok: false, code: "NOTE_TOO_LONG" };
 
   const h = await headers();
   const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
@@ -48,6 +53,7 @@ export async function createBookingAction(raw: z.input<typeof Input>): Promise<C
       client: { name: input.name, phone: input.phone, email: input.email || null },
       paymentMethod: input.paymentMethod,
       locale: input.locale,
+      note: input.note,
       now: new Date(),
     });
     drainSoon({ shopIds: [input.shopId] });
