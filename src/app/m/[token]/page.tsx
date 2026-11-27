@@ -325,6 +325,12 @@ function Summary({
           <dd className="font-mono text-lg font-medium tabular-nums">{price}</dd>
           <dd>{paidTag ? <PayTag label={paidTag} card /> : booking.paymentMethod === "in_person" ? <PayTag label={m.payAtShop} /> : null}</dd>
         </div>
+        {data.clientNote && (
+          <div className="mx-5 flex flex-col gap-1 border-t border-line py-3">
+            <dt className="text-sm font-medium text-muted">{m.yourNote}</dt>
+            <dd className="text-sm break-words italic">{data.clientNote}</dd>
+          </div>
+        )}
       </dl>
     </section>
   );

@@ -1113,7 +1113,6 @@ function Confirmation(props: {
             <p className="font-semibold">{props.serviceName}</p>
             {barber && (
               <p className="text-sm text-muted">
-                <span className="sr-only">{t.barber}: </span>
                 {t.bookedWith} <span className="font-medium text-ink">{barber.displayName}</span>
               </p>
             )}

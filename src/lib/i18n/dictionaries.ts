@@ -140,6 +140,8 @@ const en = {
   notFound: "We couldn't find this booking.",
   // manage link (/m/<token>)
   manage: {
+    /** Label for the Client's own note from booking (R14). */
+    yourNote: "Your note",
     booked: "You're booked",
     awaiting: "Awaiting payment",
     awaitingBody: "We're confirming your payment. This page updates by itself.",
@@ -1028,6 +1030,7 @@ const es: Dictionary = {
   notFound: "No encontramos esta cita.",
   // enlace para manejar la cita (/m/<token>)
   manage: {
+    yourNote: "Tu nota",
     booked: "Ya tienes tu cita",
     awaiting: "Confirmando tu pago",
     awaitingBody: "Estamos confirmando tu pago. Esta página se actualiza sola.",

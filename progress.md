@@ -31,10 +31,11 @@ A grilling with the user (R1–R41) settled a simpler product. The full decision
    - remove the hero phone and use a real screenshot of `demo-shop`
    - merge Why + Facts and Setup + First month
 
-**Step 2 IN PROGRESS 2026-11-27 (built, not fully verified):**
-- **Built:** `booking-flow.tsx` is the one-screen booking (Barber → haircut → 14 days → times → summary → note → name/phone, Client remembered in `localStorage`, Confirm or Pay now / Pay at the shop, done screen with .ics and Google Calendar). The Client note (R14): migration `20261126100000_booking_client_note.sql` (**applied to dev**), engine `cleanNote` / `NOTE_MAX` (200), action error `NOTE_TOO_LONG`, note shown on the Today board and on `/m`. `/m` now carries the Shop's accent.
-- **Checked (cloud session, no `.env.local`):** typecheck, lint, `npm run test:unit` (28/28).
-- **Not yet run:** engine tests (incl. new `tests/engine/client-note.test.ts`) and e2e need `DATABASE_URL`; run `npm test` and `npm run e2e` on the desktop, then a copy review and QA before calling step 2 done.
+**Step 2 BUILT 2026-11-27 (tests pass; copy review and QA still to do):**
+- **Built:** `booking-flow.tsx` is the one-screen booking (Barber → haircut → 14 days → times → summary → note → name/phone, Client remembered in `localStorage`, Confirm or Pay now / Pay at the shop, done screen with .ics and Google Calendar). The Client note (R14): migration `20261126100000_booking_client_note.sql` (**applied to dev**), engine `cleanNote` / `NOTE_MAX` (200), action error `NOTE_TOO_LONG`, note shown on the Today board and (added 2026-11-27) on `/m` as "Your note" / "Tu nota". `/m` now carries the Shop's accent. The done screen's screen-reader "Barber: with Carlos" is now just "with Carlos".
+- **E2E rewritten for the one screen:** `client-home`, `book-now` (+ a new note → `/m` test) and `race` still looked for the old pager's headings and Step labels.
+- **Checked 2026-11-27 in a cloud session against a throwaway local Postgres 16** (all 23 migrations + stand-ins for Supabase's `auth`/`storage` schemas and roles, + `seed.sql`): typecheck, lint, `npx vitest run` 241/241 (incl. `client-note.test.ts`), Client e2e 18/18 (`client-home`, `book-now`, `race`, `manage`, `legal`), with Turnstile off (Cloudflare was unreachable there).
+- **Still to run on the desktop (real Supabase):** the staff e2e (`day.spec` shows the note; needs Supabase auth), `book-pay-online` (Stripe), and the booking specs once with Turnstile on. Then the copy review and QA.
 
 **Step 1 DONE 2026-11-26 (QA 8/8 PASS):**
 - **Data:** migration `20261126090000_client_home.sql` is applied to dev. `getShopCatalog` returns the tagline, accent, social links, contact email, Service photo and description, and each Barber's `nextFreeAt` (existing `computeSlots`, 14 days, stops early).

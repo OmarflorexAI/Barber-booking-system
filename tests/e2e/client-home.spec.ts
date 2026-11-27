@@ -12,10 +12,10 @@ test("the main button opens booking with any available barber", async ({ page })
   await expect(page.getByRole("heading", { level: 1, name: "Fresh Cuts Barbershop" })).toBeVisible();
   await page.getByRole("link", { name: "Book your cut" }).click();
   await expect(page).toHaveURL(/\/b\/demo-shop\/book\?barber=any$/);
-  await expect(page.getByRole("heading", { name: "Choose a service" })).toBeVisible();
-  // The barber is already chosen: a service goes straight to the times.
-  await page.getByRole("button", { name: /^Haircut\b/ }).first().click();
-  await expect(page.getByRole("heading", { name: "Pick a time" })).toBeVisible();
+  // One screen: the barber is already chosen, so a haircut shows the free times.
+  await expect(page.getByRole("region", { name: "Barber" })).toContainText("Any available barber");
+  await page.getByRole("list", { name: "Choose a haircut" }).getByRole("button", { name: /^Haircut\b/ }).first().click();
+  await expect(page.getByRole("region", { name: "Time" }).getByRole("button").first()).toBeVisible();
 });
 
 test("a barber card books with that barber", async ({ page }) => {
@@ -25,14 +25,12 @@ test("a barber card books with that barber", async ({ page }) => {
   await expect(card).toContainText(/Available today|Next: |No openings soon/);
   await card.getByRole("link", { name: "Book with Carlos" }).click();
   await expect(page).toHaveURL(/\/book\?barber=[0-9a-f-]{36}$/);
-  await expect(page.getByRole("heading", { name: "Choose a service" })).toBeVisible();
-  await page.getByRole("button", { name: /^Haircut\b/ }).first().click();
-  await expect(page.getByRole("heading", { name: "Pick a time" })).toBeVisible();
-  await expect(page.getByText("Carlos").first()).toBeVisible();
+  await expect(page.getByRole("region", { name: "Barber" })).toContainText("Carlos");
+  await page.getByRole("list", { name: "Choose a haircut" }).getByRole("button", { name: /^Haircut\b/ }).first().click();
+  await expect(page.getByRole("region", { name: "Time" }).getByRole("button").first()).toBeVisible();
+  await expect(page.getByRole("region", { name: "Your booking" })).toContainText("Carlos");
 
-  // Back from the first step shown returns home.
-  await page.getByRole("button", { name: "Back" }).click();
-  await expect(page.getByRole("heading", { name: "Choose a service" })).toBeVisible();
+  // Back returns home.
   await page.getByRole("link", { name: "Back" }).click();
   await expect(page).toHaveURL(new RegExp(`${HOME}$`));
 });
@@ -44,13 +42,17 @@ test("a haircut card books that haircut", async ({ page }) => {
     .first()
     .click();
   await expect(page).toHaveURL(/\/book\?service=[0-9a-f-]{36}$/);
-  await expect(page.getByRole("heading", { name: "Choose your barber" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Any available barber/ })).toBeVisible();
+  // The haircut is chosen and "any available barber" is the default, so the times show right away.
+  await expect(page.getByRole("region", { name: "Haircut" }).getByRole("button", { name: "Change haircut" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Barber" })).toContainText("Any available barber");
+  await expect(page.getByRole("region", { name: "Time" }).getByRole("button").first()).toBeVisible();
   await page.getByRole("link", { name: "Back" }).click();
   await expect(page).toHaveURL(new RegExp(`${HOME}$`));
 });
 
 test("unknown ids are ignored", async ({ page }) => {
   await page.goto(`${HOME}/book?barber=nope&service=nope`);
-  await expect(page.getByRole("heading", { name: "Choose a service" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Barber" })).toContainText("Any available barber");
+  await expect(page.getByRole("list", { name: "Choose a haircut" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Time" })).toHaveCount(0);
 });
