@@ -45,6 +45,23 @@ A grilling with the user (R1–R41) settled a simpler product. The full decision
   - The demo Instagram handle is made up; waiting on the user.
   - Spanish "mañana" is lowercase.
 
+**Step 2 DONE 2026-11-27 (QA 10/10 PASS):**
+- **Booking screen:** `/b/<slug>/book` is one scrolling screen (`booking-flow.tsx` rewritten, `c-pager` retired):
+  - Barber with Change → haircut → 14-day row (days with no free time dimmed) → free times grouped Morning/Afternoon/Evening → summary → note → name, phone and optional email
+  - a sticky "Confirm for 9:00 AM", or Pay now / Pay at the shop
+  - details remembered on the device after a successful booking ("Not you?" clears them)
+  - a done screen with Add to calendar (.ics in UTC plus a Google Calendar link), Change or cancel, and Book another
+- **Note:** `bookings.client_note` (migration `20261126100000_booking_client_note.sql`, applied to dev, capped at 200 and cleaned by `cleanNote`). It shows on `/app/day` rows.
+- **`/m`:** it wears the Shop's accent.
+- **Tests:** 241 unit and engine tests pass. E2E: 72 pass, and only the known `book-pay-online` fails (it needs `stripe:listen`).
+- **Open:**
+  - the note isn't in the Barber alert yet (do it in step 4 with Email/Text)
+  - `/m` doesn't show the note to the Client
+  - the ES note placeholder "Diseño, cerquillo…" is waiting on the user's word for a line-up
+  - `booking-flow.tsx` has a hardcoded English sr-only "Instagram" (older code)
+
+**Order change (user, 2026-11-27):** the landing (step 6) comes next, before steps 3–5.
+
 The audit items under "START HERE" below still need the user. The simplified flow doesn't replace them.
 
 ### Done 2026-11-26 (later): six milestones (user's list)

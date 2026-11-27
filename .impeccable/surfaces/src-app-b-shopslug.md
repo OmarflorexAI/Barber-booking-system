@@ -7,6 +7,8 @@ related_targets: ["src/app/b/[shopSlug]/booking-flow.tsx", "src/app/b/[shopSlug]
 
 # Client booking (`/b/<shopSlug>`)
 
+> **Superseded in part (2026-11-27).** The simplified flow (PRD → "Simplified flow (decided 2026-11-26)") replaced the wizard below. `/b/<shopSlug>` is now a one-scroll Shop home (`home.tsx`: Barber cards, haircut cards, footer), and booking is one scrolling screen at `/b/<shopSlug>/book` with a sticky button. There is no step counter. The Shop's accent colours the primary button. Shop logo and cover uploads exist. The audience, the constraints on payments, holds and texts, and the "no ratings, no upsells, no account wall" refusals below still hold; the step-by-step THESIS, FIRST VIEWPORT and "red appears once" do not.
+
 Scope: the public page where a Client books one Service with a Barber at a free time, and pays online or at the Shop. Mode: Operate. Mission U1. **Restyle**, not rebuild: the booking logic and the e2e tests are kept. U1 also adds the online payment choice with the Checkout redirect, the "awaiting payment" and "payment expired" states, fixes the "Book now" button and the "2 upcoming bookings to pay at the shop" wording, and fixes `<html lang>` staying `en` after switching to Spanish.
 
 Audience: Clients on their phones, often small or older phones, often Spanish-first, in a hurry, with no account and no app. They arrive from the Shop's link (Instagram bio, a text) or the counter QR code. Action: book in under a minute. Proof: none needed beyond the Shop's own name and real free times.
