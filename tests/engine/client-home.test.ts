@@ -138,10 +138,10 @@ describe("catalog: nextFreeAt", () => {
     expect(nextFree(c, shop.blake)).toBe(at(TODAY, 9, 30).toISOString());
   });
 
-  it("ignores Services that are switched off", async () => {
+  it("leaves out a Barber whose only Services are switched off (they can't be booked)", async () => {
     const shop = await newShop();
     await sql`delete from public.barber_services where barber_id = ${shop.alex} and service_id = ${shop.fade}`;
     await sql`update public.services set active = false where id = ${shop.cut}`;
-    expect(nextFree(await catalog(shop), shop.alex)).toBeNull();
+    expect((await catalog(shop)).barbers.some((b) => b.id === shop.alex)).toBe(false);
   });
 });

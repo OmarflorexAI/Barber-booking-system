@@ -452,7 +452,7 @@ export function createBookingEngine(sql: Sql, opts: { manageLinkSecret: string }
     `;
     if (!shop) return null;
 
-    const [services, barbers, gallery, offers] = await Promise.all([
+    const [services, allBarbers, gallery, offers] = await Promise.all([
       sql<(ServiceRow & ServiceCardRow)[]>`
         select id, name_en, name_es, duration_min, buffer_min, active, photo_url, description_en, description_es
         from public.services
@@ -477,6 +477,10 @@ export function createBookingEngine(sql: Sql, opts: { manageLinkSecret: string }
 
     // Only active Services count: an offer of an inactive Service cannot be booked.
     const activeOffers = offers.filter((o) => services.some((s) => s.id === o.service_id));
+    // A Barber who offers no active Service can't be booked, so the Shop page doesn't list them
+    // (their "Book with" would fall back to any Barber).
+    const bookable = new Set(activeOffers.map((o) => o.barber_id));
+    const barbers = allBarbers.filter((b) => bookable.has(b.id));
     const nextFree = await nextFreeByBarber(sql, {
       shop,
       services,
