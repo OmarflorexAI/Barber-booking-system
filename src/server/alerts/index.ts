@@ -1,41 +1,34 @@
-import { randomBytes } from "node:crypto";
 import type { Sql } from "postgres";
-import { authorizeForBarber } from "@/server/booking-engine/access";
-import { notFound } from "@/server/booking-engine/errors";
-import { requireProShop } from "@/server/booking-engine/plans";
-import { hashToken as hash } from "@/server/booking-engine";
 import { addDays, toLocal, type LocalDate } from "@/server/booking-engine/time";
 import type { BarberAlert, RefundFailure } from "@/server/dispatch";
 import { formatMoney, type Locale } from "@/lib/i18n/dictionaries";
+import { formatPhone } from "@/lib/phone";
 import { createReporting } from "@/server/reporting";
+import type { Texting } from "@/server/texting";
 
 /**
- * Barber and Owner alerts (B4). A Booking alert goes to the Barber's Telegram;
- * if they haven't linked it, or Telegram fails, it goes by email (to the alert email
- * the Owner set for the Barber, else the Barber's login, else the Owners). Also: linking Telegram with a
- * single-use link, and the Owner's daily summary email.
+ * Barber and Owner alerts (B4, simplified flow R32/R33). Each Barber gets one alert per
+ * new, cancelled or moved Booking, by the channel the Owner picked on the Barber's page:
+ * - `email` (the default): to the alert email the Owner set for the Barber, else the
+ *   Barber's login, else the Owners (that email names the Barber and links to the day).
+ * - `sms`: a text to the Barber's phone, counted against the Shop's daily text limit.
+ *   When the Shop can't text (Free, or texting not approved), the Barber has no phone,
+ *   the limit is used up or the text fails, the alert goes by email instead.
+ * The alert carries the Client's name and phone, the Service, the day and time, and the
+ * Client's note when there is one, in the Barber's alert language.
+ * Also: the Owner's daily summary email and refund-failure email.
  */
 
-export type ChatProvider = { send(m: { chatId: number; text: string }): Promise<void> };
 /** `html` is optional; without it the email is plain text. */
 export type EmailProvider = { send(m: { to: string[]; subject: string; text: string; html?: string }): Promise<void> };
 
 export type AlertsConfig = {
   siteUrl: string;
-  /** The bot's @username without the @, for t.me links. */
-  botUsername: string;
 };
 
-/** The part of a Telegram update we read. */
-export type TelegramUpdate = {
-  message?: { chat?: { id?: number }; text?: string; from?: { language_code?: string } };
-};
+/** The part of texting that alerts use (tests pass a fake or a real texting module). */
+export type BarberTexts = Pick<Texting, "sendBarberText">;
 
-/** Language of a Telegram chat: Spanish when the user's Telegram app is in Spanish, else English. */
-export const telegramLocale = (languageCode: string | undefined): Locale =>
-  languageCode?.toLowerCase().startsWith("es") ? "es" : "en";
-
-const LINK_VALID_MS = 24 * 60 * 60_000;
 /** The Owner's daily email goes out from this local hour on. */
 const DAILY_EMAIL_HOUR = 7;
 
@@ -44,13 +37,13 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 function shortWhen(d: Date, timezone: string, locale: Locale = "en") {
   return d
     .toLocaleString(locale === "es" ? "es-US" : "en-US", { timeZone: timezone, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
-    .replace(/[\u00a0\u202f]/g, " ");
+    .replace(/[  ]/g, " ");
 }
 
-export function createAlerts({ sql, chat, email, config, clock = () => new Date() }: {
+export function createAlerts({ sql, email, texts, config, clock = () => new Date() }: {
   sql: Sql;
-  chat: ChatProvider;
   email: EmailProvider;
+  texts: BarberTexts;
   config: AlertsConfig;
   clock?: () => Date;
 }) {
@@ -74,31 +67,32 @@ export function createAlerts({ sql, chat, email, config, clock = () => new Date(
         service_en: string;
         service_es: string;
         client: string | null;
+        client_phone: string | null;
+        client_note: string | null;
         barber_name: string;
-        chat_id: string | null;
-        shared_chat: boolean;
+        channel: "email" | "sms";
+        barber_phone: string | null;
+        can_text: boolean;
         locale: Locale;
         barber_email: string | null;
       }[]
     >`
       select k.starts_at, s.timezone, sv.name_en as service_en, sv.name_es as service_es, c.name as client,
-             br.display_name as barber_name,
-             case when s.plan = 'pro' then t.chat_id::text end as chat_id,
-             coalesce((select count(*) > 1 from public.barber_telegram o where o.chat_id = t.chat_id), false) as shared_chat,
-             coalesce(t.locale, 'en') as locale,
+             c.phone_e164 as client_phone, k.client_note,
+             br.display_name as barber_name, br.alert_channel as channel, br.phone_e164 as barber_phone,
+             (s.sms_enabled and s.plan = 'pro') as can_text,
+             br.alert_locale as locale,
              coalesce(br.email, u.email) as barber_email
       from public.bookings k
       join public.shops s on s.id = k.shop_id
       join public.services sv on sv.id = k.service_id
       join public.barbers br on br.id = ${a.barberId} and br.shop_id = k.shop_id
       left join public.clients c on c.id = k.client_id
-      left join public.barber_telegram t on t.barber_id = br.id
       left join auth.users u on u.id = br.user_id
       where k.id = ${a.bookingId} and k.shop_id = ${a.shopId}
     `;
     if (!b) throw new Error(`booking ${a.bookingId} not found for alert`);
 
-    // The Barber's language is the one their Telegram app had when they linked it (English if never linked).
     const es = b.locale === "es";
     const who = b.client ?? (es ? "Sin cita" : "Walk-in");
     const service = es ? b.service_es : b.service_en;
@@ -120,87 +114,35 @@ export function createAlerts({ sql, chat, email, config, clock = () => new Date(
           rescheduled: `Moved: ${what}`,
           paid: `Paid online: ${what}`,
         }[a.event];
-    // One chat can hold several Barbers' alerts (an Owner who linked every Barber): then say whose it is.
-    const whose = b.shared_chat ? `\n${es ? "Barbero" : "Barber"}: ${b.barber_name}` : "";
-    const text = `${headline}\n${link}`;
+    const note = b.client_note?.trim();
+    const lines = [
+      headline,
+      b.client_phone ? `${es ? "Teléfono" : "Phone"}: ${formatPhone(b.client_phone)}` : null,
+      note ? `${es ? "Nota" : "Note"}: ${note}` : null,
+    ].filter((l): l is string => l !== null);
+    const body = lines.join("\n");
 
-    if (b.chat_id) {
-      try {
-        await chat.send({ chatId: Number(b.chat_id), text: `${headline}${whose}\n${link}` });
-        return;
-      } catch (e) {
-        console.warn("[alerts] Telegram failed, falling back to email", { barberId: a.barberId, error: String(e) });
+    if (b.channel === "sms") {
+      if (!b.can_text || !b.barber_phone) {
+        console.info("[alerts] text alert not possible, sending by email", {
+          barberId: a.barberId,
+          reason: b.barber_phone ? "shop_cannot_text" : "no_phone",
+        });
+      } else {
+        try {
+          await texts.sendBarberText({ shopId: a.shopId, bookingId: a.bookingId, to: b.barber_phone, body });
+          return;
+        } catch (e) {
+          console.warn("[alerts] text alert failed, sending by email", { barberId: a.barberId, error: e instanceof Error ? e.name : "error" });
+        }
       }
     }
+
     const to = b.barber_email ? [b.barber_email] : await ownerEmails(a.shopId);
-    if (to.length === 0) throw new Error(`no Telegram or email to alert barber ${a.barberId}`);
+    if (to.length === 0) throw new Error(`no email to alert barber ${a.barberId}`);
     const subject = `Barber Master: ${headline}` + (b.barber_email ? "" : ` (for ${b.barber_name})`);
     // Barbers don't sign in: an email to the Barber leaves out the /app/day link; the Owners' keeps it.
-    await email.send({ to, subject, text: b.barber_email ? headline : text });
-  }
-
-  async function requireBarberInShop(shopId: string, barberId: string) {
-    const [row] = await sql`select 1 from public.barbers where id = ${barberId} and shop_id = ${shopId}`;
-    if (!row) throw notFound("Barber");
-  }
-
-  /** A one-time t.me link (show it as a link and a QR code). Valid for a day; a new one replaces the old. */
-  async function createTelegramLink(args: { userId: string; shopId: string; barberId: string }): Promise<{ url: string; expiresAt: Date }> {
-    await authorizeForBarber(sql, args.userId, args.shopId, args.barberId);
-    await requireBarberInShop(args.shopId, args.barberId);
-    await requireProShop(sql, args.shopId, "telegram_alerts");
-    const token = randomBytes(24).toString("base64url");
-    const expiresAt = new Date(clock().getTime() + LINK_VALID_MS);
-    await sql`
-      insert into public.barber_telegram (barber_id, shop_id, link_token_hash, link_expires_at)
-      values (${args.barberId}, ${args.shopId}, ${hash(token)}, ${expiresAt})
-      on conflict (barber_id) do update set link_token_hash = excluded.link_token_hash, link_expires_at = excluded.link_expires_at
-    `;
-    return { url: `https://t.me/${config.botUsername}?start=${token}`, expiresAt };
-  }
-
-  async function unlinkTelegram(args: { userId: string; shopId: string; barberId: string }): Promise<void> {
-    await authorizeForBarber(sql, args.userId, args.shopId, args.barberId);
-    await sql`update public.barber_telegram set chat_id = null, linked_at = null where barber_id = ${args.barberId} and shop_id = ${args.shopId}`;
-  }
-
-  /** A message to the bot (webhook). "/start <token>" from a link connects that chat to the Barber. */
-  async function handleTelegramUpdate(update: TelegramUpdate): Promise<"linked" | "invalid" | "ignored"> {
-    const chatId = update.message?.chat?.id;
-    const match = update.message?.text?.trim().match(/^\/start\s+([A-Za-z0-9_-]{16,64})$/);
-    if (typeof chatId !== "number" || !match) return "ignored";
-
-    const now = clock();
-    const locale = telegramLocale(update.message?.from?.language_code);
-    const [linked] = await sql<{ barber_name: string; shop_name: string }[]>`
-      with done as (
-        update public.barber_telegram
-        set chat_id = ${chatId}, linked_at = ${now}, link_token_hash = null, link_expires_at = null, locale = ${locale}
-        where link_token_hash = ${hash(match[1])} and link_expires_at > ${now}
-          and exists (select 1 from public.shops p where p.id = barber_telegram.shop_id and p.plan = 'pro')
-        returning barber_id, shop_id
-      )
-      select br.display_name as barber_name, s.name as shop_name
-      from done join public.barbers br on br.id = done.barber_id join public.shops s on s.id = done.shop_id
-    `;
-    if (!linked) {
-      await chat.send({
-        chatId,
-        text:
-          locale === "es"
-            ? "Este enlace venció o ya se usó. Abre Barber Master y pide uno nuevo."
-            : "This link has expired or was already used. Open Barber Master and get a new one.",
-      });
-      return "invalid";
-    }
-    await chat.send({
-      chatId,
-      text:
-        locale === "es"
-          ? `¡Listo! Los avisos de citas de ${linked.barber_name} en ${linked.shop_name} llegarán aquí.`
-          : `Connected! Booking alerts for ${linked.barber_name} at ${linked.shop_name} will arrive here.`,
-    });
-    return "linked";
+    await email.send({ to, subject, text: b.barber_email ? body : `${body}\n${link}` });
   }
 
   /**
@@ -279,7 +221,7 @@ export function createAlerts({ sql, chat, email, config, clock = () => new Date(
     });
   }
 
-  return { send, createTelegramLink, unlinkTelegram, handleTelegramUpdate, sendDailySummaries, refundFailed };
+  return { send, sendDailySummaries, refundFailed };
 }
 
 export type Alerts = ReturnType<typeof createAlerts>;

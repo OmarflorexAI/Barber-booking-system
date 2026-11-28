@@ -183,7 +183,7 @@ describe("supporting a Shop", () => {
     const { shopId } = await newShop();
     const [row] = await sql<{ id: string }[]>`
       insert into public.outbox (shop_id, type, status, attempts, last_error)
-      values (${shopId}, 'barber_alert', 'failed', 4, 'telegram down')
+      values (${shopId}, 'barber_alert', 'failed', 4, 'sms down')
       returning id
     `;
     const list = await platform.listFailures({ userId: adminUser });
@@ -192,7 +192,7 @@ describe("supporting a Shop", () => {
       shopName: "Kings Cuts",
       type: "barber_alert",
       attempts: 4,
-      lastError: "telegram down",
+      lastError: "sms down",
     });
 
     await platform.retryFailure({ userId: adminUser, outboxId: row.id, now: NOW });

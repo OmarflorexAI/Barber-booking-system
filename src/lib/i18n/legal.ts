@@ -62,7 +62,7 @@ const en: LegalDictionary = {
         body: [
           "Clients: your name, your mobile number, and your bookings (service, barber, time, status, and whether you paid online). We don't ask for an email address or create an account for you.",
           "Payments: if you pay online, the card payment is handled by our payment processor. We never see or store your card number; we keep only the payment's status and amount.",
-          "Shop owners and barbers: your name, the email you sign in with, your shop's details, and, if a barber connects it, the Telegram chat used for booking alerts.",
+          "Shop owners and barbers: your name, the email you sign in with, your shop's details, and the email or phone number where each barber gets booking alerts.",
           "Website contact form: your name, your shop's name, your phone number, and anything you choose to write to us.",
           "Technical data: basic logs (such as IP address and browser type) that our providers keep to run and protect the service.",
         ],
@@ -88,7 +88,7 @@ const en: LegalDictionary = {
       {
         heading: "Who helps us run the service",
         body: [
-          "We use trusted providers that process data only to provide their service to us: Supabase (database), Twilio (text messages), Resend (email), Telegram (barber alerts), Stripe (online payments), Cloudflare Turnstile (bot checks on our forms), and our hosting provider.",
+          "We use trusted providers that process data only to provide their service to us: Supabase (database), Twilio (text messages), Resend (email), Stripe (online payments), Cloudflare Turnstile (bot checks on our forms), and our hosting provider.",
           "We may also share data if the law requires it, or to protect the safety of people or the service.",
         ],
       },

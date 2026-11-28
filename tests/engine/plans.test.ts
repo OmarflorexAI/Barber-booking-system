@@ -1,12 +1,12 @@
 import { afterAll, afterEach, describe, expect, it } from "vitest";
-import { createAlerts, type ChatProvider, type EmailProvider } from "@/server/alerts";
+import { createAlerts, type BarberTexts, type EmailProvider } from "@/server/alerts";
 import { isBookingError, type BookingErrorCode } from "@/server/booking-engine";
 import { createPayments, type PaymentProvider } from "@/server/payments";
 import { createPlatformAdmin } from "@/server/platform-admin";
 import { book, dropShop, dropUser, engine, makePlatformAdmin, makeShop, makeUser, NOW, outboxTypes, sql, type TestShop } from "./fixtures";
 
 /**
- * Plans Free and Pro (M7). Pro = online card payments, Telegram alerts, Client texts.
+ * Plans Free and Pro (M7). Pro = online card payments, Client texts, text alerts for Barbers.
  * The server refuses them on Free (PRO_ONLY) or treats them as switched off.
  */
 
@@ -58,12 +58,12 @@ const provider: PaymentProvider = {
 const payments = createPayments({ sql, engine, provider, config: { siteUrl: SITE }, clock: () => NOW });
 
 function fakeAlerts() {
-  const chats: number[] = [];
+  const texts: string[] = [];
   const emails: string[][] = [];
-  const chat: ChatProvider = { async send(m) { chats.push(m.chatId); } };
+  const barberTexts: BarberTexts = { async sendBarberText(m) { texts.push(m.to); } };
   const email: EmailProvider = { async send(m) { emails.push(m.to); } };
-  const alerts = createAlerts({ sql, chat, email, config: { siteUrl: SITE, botUsername: "barbermaster_bot" }, clock: () => NOW });
-  return { alerts, chats, emails };
+  const alerts = createAlerts({ sql, email, texts: barberTexts, config: { siteUrl: SITE }, clock: () => NOW });
+  return { alerts, texts, emails };
 }
 
 const setPlanRaw = (s: TestShop, plan: "free" | "pro") => sql`update public.shops set plan = ${plan} where id = ${s.shopId}`;
@@ -124,29 +124,22 @@ describe("Client texts", () => {
   });
 });
 
-describe("Telegram alerts", () => {
-  it("refuses a link on Free", async () => {
-    const shop = await shopOn("free");
-    const owner = await makeUser(shop.shopId, "owner");
-    const { alerts } = fakeAlerts();
-    await expectCode(alerts.createTelegramLink({ userId: owner, shopId: shop.shopId, barberId: shop.alex }), "PRO_ONLY");
-  });
-
-  it("a link made on Pro can't be used, and a linked chat isn't used, once the Shop is on Free", async () => {
+describe("text alerts for Barbers", () => {
+  it("text on Pro; on Free the same Barber's alert goes by email", async () => {
     const shop = await shopOn("pro");
-    const owner = await makeUser(shop.shopId, "owner");
+    await makeUser(shop.shopId, "owner");
+    await sql`update public.barbers set phone_e164 = '+17185550144', alert_channel = 'sms' where id = ${shop.alex}`;
     const f = fakeAlerts();
-    const { url } = await f.alerts.createTelegramLink({ userId: owner, shopId: shop.shopId, barberId: shop.alex });
-    const token = new URL(url).searchParams.get("start")!;
-    await setPlanRaw(shop, "free");
-    expect(await f.alerts.handleTelegramUpdate({ message: { chat: { id: 77 }, text: `/start ${token}` } })).toBe("invalid");
-
-    // Linked while on Pro, then moved to Free: the alert falls back to email.
-    await sql`update public.barber_telegram set chat_id = 77, linked_at = ${NOW} where barber_id = ${shop.alex}`;
     const { booking } = await book(shop);
-    f.chats.length = 0;
-    await f.alerts.send({ shopId: shop.shopId, bookingId: booking.id, barberId: shop.alex, event: "created", details: {} });
-    expect(f.chats).toEqual([]);
+    const alert = { shopId: shop.shopId, bookingId: booking.id, barberId: shop.alex, event: "created" as const, details: {} };
+
+    await f.alerts.send(alert);
+    expect(f.texts).toEqual(["+17185550144"]);
+    expect(f.emails).toHaveLength(0);
+
+    await setPlanRaw(shop, "free");
+    await f.alerts.send(alert);
+    expect(f.texts).toHaveLength(1);
     expect(f.emails).toHaveLength(1);
   });
 });

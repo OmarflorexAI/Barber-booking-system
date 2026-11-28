@@ -1,22 +1,29 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createAlerts, type ChatProvider, type EmailProvider } from "@/server/alerts";
-import { at, book, dropShop, makeShop, makeUser, NOW, sql, TOMORROW, type TestShop } from "./fixtures";
+import { createAlerts, type EmailProvider } from "@/server/alerts";
+import { isBookingError } from "@/server/booking-engine";
+import { createShopAdmin } from "@/server/shop-admin";
+import { createTexting, type SmsProvider } from "@/server/texting";
+import { at, book, dropShop, makeShop, makeUser, MANAGE_LINK_SECRET, NOW, sql, TOMORROW, type TestShop } from "./fixtures";
 
 /**
- * Barber and Owner alerts (B4). Real Postgres; fake Telegram and email providers.
+ * Barber and Owner alerts (B4, simplified flow R32/R33). Real Postgres and the real texting
+ * module (daily limit, sms_log); fake SMS and email providers.
  */
 
 const SITE = "https://app.test";
 const DAY = 24 * 60 * 60_000;
+const ALEX_PHONE = "+17185550144";
+const admin = createShopAdmin(sql);
 
-function fakes() {
-  const chats: { chatId: number; text: string }[] = [];
+function fakes(dailySegmentCap = 900) {
+  const sms: { from: string; to: string; body: string }[] = [];
   const emails: { to: string[]; subject: string; text: string }[] = [];
-  let telegramDown = false;
-  const chat: ChatProvider = {
+  let smsDown = false;
+  const provider: SmsProvider = {
     async send(m) {
-      if (telegramDown) throw new Error("telegram down");
-      chats.push(m);
+      if (smsDown) throw new Error("sms down");
+      sms.push(m);
+      return { id: `fake-${sms.length}` };
     },
   };
   const email: EmailProvider = {
@@ -24,15 +31,27 @@ function fakes() {
       emails.push(m);
     },
   };
-  return { chat, email, chats, emails, setTelegramDown: (v: boolean) => (telegramDown = v) };
+  const texting = createTexting({
+    sql,
+    provider,
+    config: { siteUrl: SITE, manageLinkSecret: MANAGE_LINK_SECRET, defaultFrom: "+15005550006", dailySegmentCap },
+    clock: () => NOW,
+  });
+  return { email, texting, sms, emails, setSmsDown: (v: boolean) => (smsDown = v) };
 }
 
 let shop: TestShop;
 let f: ReturnType<typeof fakes>;
 let owner: string;
-const alerts = (now = NOW) =>
-  createAlerts({ sql, chat: f.chat, email: f.email, config: { siteUrl: SITE, botUsername: "barbermaster_bot" }, clock: () => now });
+const alerts = (now = NOW, ff = f) => createAlerts({ sql, email: ff.email, texts: ff.texting, config: { siteUrl: SITE }, clock: () => now });
 const emailOf = async (userId: string) => (await sql<{ email: string }[]>`select email from auth.users where id = ${userId}`)[0].email;
+
+/** The Owner picks Text for Alex (who gets a phone) on a Shop that can text. */
+async function alexByText(locale: "en" | "es" = "en") {
+  await sql`update public.shops set sms_enabled = true where id = ${shop.shopId}`;
+  await sql`update public.barbers set phone_e164 = ${ALEX_PHONE} where id = ${shop.alex}`;
+  await admin.setBarberAlertChannel({ userId: owner, shopId: shop.shopId, barberId: shop.alex, channel: "sms", locale });
+}
 
 beforeEach(async () => {
   shop = await makeShop();
@@ -46,97 +65,126 @@ afterAll(async () => {
   await sql.end();
 });
 
-async function linkTelegram(barberId: string, chatId: number, userId = owner) {
-  const { url } = await alerts().createTelegramLink({ userId, shopId: shop.shopId, barberId });
-  const token = new URL(url).searchParams.get("start")!;
-  return alerts().handleTelegramUpdate({ message: { chat: { id: chatId }, text: `/start ${token}` } });
-}
-
-describe("alerting a Barber", () => {
-  it("sends a new Booking to the Barber's Telegram with a link to that day", async () => {
-    expect(await linkTelegram(shop.alex, 4242)).toBe("linked");
-    f.chats.length = 0; // drop the "you're connected" message
-    const { booking } = await book(shop, { client: { name: "Ana Lopez", phone: "7185550101" } });
-
-    await alerts().send({ shopId: shop.shopId, bookingId: booking.id, barberId: shop.alex, event: "created", details: {} });
-
-    expect(f.emails).toHaveLength(0);
-    expect(f.chats).toHaveLength(1);
-    expect(f.chats[0].chatId).toBe(4242);
-    expect(f.chats[0].text).toContain("Ana Lopez");
-    expect(f.chats[0].text).toContain("Cut");
-    expect(f.chats[0].text).toContain(`${SITE}/app/day?date=${TOMORROW}`);
-  });
-
-  it("emails the Barber when Telegram isn't linked or fails, and the Owner when the Barber has no login", async () => {
+describe("alerting a Barber by email (the default)", () => {
+  it("emails the Barber's login, else the Owners (with a link to that day)", async () => {
     const { booking } = await book(shop);
     const alert = { shopId: shop.shopId, bookingId: booking.id, barberId: shop.alex, event: "cancelled" as const, details: { by: "client" } };
 
-    await alerts().send(alert); // Alex has no login: the Owner gets it
+    await alerts().send(alert); // Alex has no email and no login: the Owner gets it
     expect(f.emails.at(-1)!.to).toEqual([await emailOf(owner)]);
+    expect(f.emails.at(-1)!.subject).toContain("(for Alex");
+    expect(f.emails.at(-1)!.text).toContain(`${SITE}/app/day?date=${TOMORROW}`);
 
     const alexLogin = await makeUser(shop.shopId, "barber", shop.alex);
     await alerts().send(alert);
     expect(f.emails.at(-1)!.to).toEqual([await emailOf(alexLogin)]);
     expect(f.emails.at(-1)!.subject).toMatch(/cancel/i);
-
-    await linkTelegram(shop.alex, 777);
-    f.setTelegramDown(true);
-    await alerts().send(alert);
-    expect(f.emails).toHaveLength(3);
+    expect(f.sms).toHaveLength(0);
   });
-});
 
-describe("a Barber's alert email", () => {
-  it("goes to the email the Owner set, without the sign-in link; the Owner's fallback keeps the link", async () => {
+  it("goes to the email the Owner set, without the sign-in link, with the Client's phone and note", async () => {
     const { booking } = await book(shop, { client: { name: "Ana Lopez", phone: "7185550101" } });
-    const alert = { shopId: shop.shopId, bookingId: booking.id, barberId: shop.alex, event: "created" as const, details: {} };
-
-    await alerts().send(alert); // no email set, no login: the Owner gets it, with the link
-    expect(f.emails.at(-1)!.to).toEqual([await emailOf(owner)]);
-    expect(f.emails.at(-1)!.text).toContain(`${SITE}/app/day`);
-
+    await sql`update public.bookings set client_note = 'Skin fade, keep the top long' where id = ${booking.id}`;
     await sql`update public.barbers set email = 'alex.alerts@example.com' where id = ${shop.alex}`;
     await makeUser(shop.shopId, "barber", shop.alex); // the set email wins over a login
-    await alerts().send(alert);
+    await alerts().send({ shopId: shop.shopId, bookingId: booking.id, barberId: shop.alex, event: "created", details: {} });
     const sent = f.emails.at(-1)!;
     expect(sent.to).toEqual(["alex.alerts@example.com"]);
     expect(sent.subject).toContain("Ana Lopez");
-    expect(sent.text).toContain("Ana Lopez");
-    expect(sent.text).not.toContain("/app/day");
+    expect(sent.text).toMatch(/^New booking: Ana Lopez, Cut, /);
+    expect(sent.text).toContain("Phone: (718) 555-0101");
+    expect(sent.text).toContain("Note: Skin fade, keep the top long");
     expect(sent.text).not.toContain(SITE);
+  });
+
+  it("leaves the note line out when the Client left none", async () => {
+    const { booking } = await book(shop);
+    await sql`update public.barbers set email = 'alex.alerts@example.com' where id = ${shop.alex}`;
+    await alerts().send({ shopId: shop.shopId, bookingId: booking.id, barberId: shop.alex, event: "created", details: {} });
+    expect(f.emails.at(-1)!.text).not.toContain("Note:");
   });
 });
 
-describe("linking Telegram", () => {
-  it("each link works once and expires after a day", async () => {
-    const { url } = await alerts().createTelegramLink({ userId: owner, shopId: shop.shopId, barberId: shop.alex });
-    expect(url).toMatch(/^https:\/\/t\.me\/barbermaster_bot\?start=[A-Za-z0-9_-]+$/);
-    const token = new URL(url).searchParams.get("start")!;
-    const start = (chatId: number, a = alerts()) => a.handleTelegramUpdate({ message: { chat: { id: chatId }, text: `/start ${token}` } });
+describe("alerting a Barber by text", () => {
+  it("texts the Barber's phone with the Client's name, phone, Service, time and note, and logs it", async () => {
+    await alexByText();
+    const { booking } = await book(shop, { client: { name: "Ana Lopez", phone: "7185550101" } });
+    await sql`update public.bookings set client_note = 'Beard too, please' where id = ${booking.id}`;
+    for (const event of ["created", "rescheduled", "cancelled"] as const) {
+      const details = event === "rescheduled" ? { from: at(TOMORROW, 9).toISOString() } : {};
+      await alerts().send({ shopId: shop.shopId, bookingId: booking.id, barberId: shop.alex, event, details });
+    }
 
-    expect(await start(1)).toBe("linked");
-    expect(f.chats.at(-1)!.text).toMatch(/Alex/);
-    expect(await start(2)).toBe("invalid"); // used already
-    expect(f.chats.at(-1)!.chatId).toBe(2);
-
-    const late = (await alerts().createTelegramLink({ userId: owner, shopId: shop.shopId, barberId: shop.blake })).url;
-    const lateToken = new URL(late).searchParams.get("start")!;
-    const tomorrow = alerts(new Date(NOW.getTime() + DAY + 60_000));
-    expect(await tomorrow.handleTelegramUpdate({ message: { chat: { id: 3 }, text: `/start ${lateToken}` } })).toBe("invalid");
+    expect(f.emails).toHaveLength(0);
+    expect(f.sms.map((m) => m.to)).toEqual([ALEX_PHONE, ALEX_PHONE, ALEX_PHONE]);
+    expect(f.sms[0].body).toMatch(/^New booking: Ana Lopez, Cut, .+\nPhone: \(718\) 555-0101\nNote: Beard too, please$/);
+    expect(f.sms[1].body).toMatch(/^Moved: Ana Lopez, Cut, .+ -> /);
+    expect(f.sms[2].body).toMatch(/^Cancelled: Ana Lopez/);
+    for (const m of f.sms) expect(m.body).not.toContain(SITE);
+    const logged = await sql<{ template: string }[]>`select template from public.sms_log where booking_id = ${booking.id}`;
+    expect(logged.map((r) => r.template)).toEqual(["barber_alert", "barber_alert", "barber_alert"]);
   });
 
-  it("a Barber links only themselves, and can unlink", async () => {
-    const alexLogin = await makeUser(shop.shopId, "barber", shop.alex);
-    await expect(alerts().createTelegramLink({ userId: alexLogin, shopId: shop.shopId, barberId: shop.blake })).rejects.toThrow(/not allowed/);
-    await linkTelegram(shop.alex, 99, alexLogin);
-    await alerts().unlinkTelegram({ userId: alexLogin, shopId: shop.shopId, barberId: shop.alex });
-
+  it("falls back to email when the Shop can't text, the daily limit is used up, the text fails or the phone is gone", async () => {
+    await alexByText();
+    await sql`update public.barbers set email = 'alex.alerts@example.com' where id = ${shop.alex}`;
     const { booking } = await book(shop);
-    f.chats.length = 0;
-    await alerts().send({ shopId: shop.shopId, bookingId: booking.id, barberId: shop.alex, event: "created", details: {} });
-    expect(f.chats).toHaveLength(0);
-    expect(f.emails).toHaveLength(1);
+    const alert = { shopId: shop.shopId, bookingId: booking.id, barberId: shop.alex, event: "created" as const, details: {} };
+
+    await sql`update public.shops set sms_enabled = false where id = ${shop.shopId}`; // texting not approved
+    await alerts().send(alert);
+    await sql`update public.shops set sms_enabled = true, plan = 'free' where id = ${shop.shopId}`; // Free can't text
+    await alerts().send(alert);
+    await sql`update public.shops set plan = 'pro' where id = ${shop.shopId}`;
+
+    const full = fakes(1); // a one-segment limit, used up by a Client text earlier today
+    await sql`insert into public.sms_log (shop_id, booking_id, template, segments, sent_at) values (${shop.shopId}, ${booking.id}, 'confirmation', 1, ${NOW})`;
+    await alerts(NOW, full).send(alert);
+    expect(full.sms).toHaveLength(0);
+    expect(full.emails).toHaveLength(1);
+
+    f.setSmsDown(true);
+    await alerts().send(alert);
+    f.setSmsDown(false);
+
+    await sql`update public.barbers set phone_e164 = null where id = ${shop.alex}`; // phone cleared after picking Text
+    await alerts().send(alert);
+
+    expect(f.sms).toHaveLength(0);
+    expect(f.emails).toHaveLength(4);
+    for (const e of [...f.emails, ...full.emails]) expect(e.to).toEqual(["alex.alerts@example.com"]);
+  });
+});
+
+describe("the Owner picks the alert channel", () => {
+  const codeOf = (p: Promise<unknown>) =>
+    p.then(
+      () => null,
+      (e: unknown) => (isBookingError(e) ? e.code : String(e)),
+    );
+  const channelOf = async (barberId: string) =>
+    (await sql<{ alert_channel: string; alert_locale: string }[]>`select alert_channel, alert_locale from public.barbers where id = ${barberId}`)[0];
+
+  it("Owner only, for a Barber of their Shop; Text needs the Barber's phone; Email is the default", async () => {
+    expect(await channelOf(shop.alex)).toEqual({ alert_channel: "email", alert_locale: "en" });
+    const set = (userId: string, channel: "email" | "sms", locale: "en" | "es" = "en", barberId = shop.alex) =>
+      admin.setBarberAlertChannel({ userId, shopId: shop.shopId, barberId, channel, locale });
+
+    expect(await codeOf(set(owner, "sms"))).toBe("INVALID_INPUT"); // no phone yet
+    const alexLogin = await makeUser(shop.shopId, "barber", shop.alex);
+    expect(await codeOf(set(alexLogin, "email"))).toBe("FORBIDDEN");
+    const other = await makeShop();
+    try {
+      expect(await codeOf(set(owner, "email", "en", other.alex))).toBe("NOT_FOUND"); // another Shop's Barber
+    } finally {
+      await dropShop(other);
+    }
+
+    await sql`update public.barbers set phone_e164 = ${ALEX_PHONE} where id = ${shop.alex}`;
+    await set(owner, "sms", "es");
+    expect(await channelOf(shop.alex)).toEqual({ alert_channel: "sms", alert_locale: "es" });
+    await set(owner, "email");
+    expect(await channelOf(shop.alex)).toEqual({ alert_channel: "email", alert_locale: "en" });
   });
 });
 
@@ -178,7 +226,7 @@ describe("the daily job", () => {
           f.emails.push(m);
         },
       };
-      const a = createAlerts({ sql, chat: f.chat, email: flaky, config: { siteUrl: SITE, botUsername: "b" }, clock: () => NOW });
+      const a = createAlerts({ sql, email: flaky, texts: f.texting, config: { siteUrl: SITE }, clock: () => NOW });
       expect(await a.sendDailySummaries({ shopIds: [shop.shopId, other.shopId] })).toEqual({ sent: 1, failed: 1 });
       expect(f.emails.map((e) => e.to)).toEqual([[await emailOf(otherOwner)]]);
 
@@ -203,39 +251,11 @@ describe("refund problems", () => {
 });
 
 describe("alerts in Spanish", () => {
-  const startEs = async (barberId: string, chatId: number, languageCode?: string) => {
-    const { url } = await alerts().createTelegramLink({ userId: owner, shopId: shop.shopId, barberId });
-    const token = new URL(url).searchParams.get("start")!;
-    return alerts().handleTelegramUpdate({
-      message: { chat: { id: chatId }, text: `/start ${token}`, from: languageCode ? { language_code: languageCode } : undefined },
-    });
-  };
-  const localeOf = async (barberId: string) =>
-    (await sql<{ locale: string }[]>`select locale from public.barber_telegram where barber_id = ${barberId}`)[0].locale;
-
-  it("keeps the language of the Telegram app that linked, and answers in it", async () => {
-    expect(await startEs(shop.alex, 5001, "es-419")).toBe("linked");
-    expect(await localeOf(shop.alex)).toBe("es");
-    expect(f.chats.at(-1)!.text).toMatch(/^¡Listo! .*Alex/);
-
-    expect(await startEs(shop.blake, 5002, "en")).toBe("linked");
-    expect(await localeOf(shop.blake)).toBe("en");
-    expect(await alerts().handleTelegramUpdate({ message: { chat: { id: 5003 }, text: "/start yyyyyyyyyyyyyyyyyyyy" } })).toBe("invalid");
-    expect(f.chats.at(-1)!.text).toMatch(/^This link has expired/);
-    expect(await startEs(shop.alex, 5003)).toBe("linked"); // no language: English
-    expect(await localeOf(shop.alex)).toBe("en");
-
-    expect(await startEs(shop.alex, 5004, "ES")).toBe("linked"); // linking again updates the language
-    expect(await localeOf(shop.alex)).toBe("es");
-    expect(await alerts().handleTelegramUpdate({ message: { chat: { id: 5005 }, text: "/start xxxxxxxxxxxxxxxxxxxx", from: { language_code: "es" } } })).toBe("invalid");
-    expect(f.chats.at(-1)!.text).toMatch(/^Este enlace venció/);
-  });
-
-  it("writes every headline, the Spanish Service name, Walk-ins and the date in Spanish", async () => {
+  it("writes every headline, the Spanish Service name, Walk-ins, the date and the labels in Spanish", async () => {
     await sql`update public.services set name_es = 'Corte' where id = ${shop.cut}`;
-    await startEs(shop.alex, 6001, "es");
-    f.chats.length = 0;
+    await alexByText("es");
     const { booking } = await book(shop, { barberId: shop.alex, serviceId: shop.cut, startsAt: at(TOMORROW, 10), client: { name: "Ana Lopez", phone: "7185550101" } });
+    await sql`update public.bookings set client_note = 'Con barba' where id = ${booking.id}`;
     const send = (event: "created" | "cancelled" | "rescheduled" | "paid", details: Record<string, unknown> = {}) =>
       alerts().send({ shopId: shop.shopId, bookingId: booking.id, barberId: shop.alex, event, details });
 
@@ -244,7 +264,7 @@ describe("alerts in Spanish", () => {
     await send("cancelled", { by: "owner" });
     await send("rescheduled", { from: at(TOMORROW, 9).toISOString() });
     await send("paid");
-    const texts = f.chats.map((c) => c.text);
+    const texts = f.sms.map((c) => c.body);
     expect(texts[0]).toMatch(/^Nueva cita: Ana Lopez, Corte, /);
     expect(texts[1]).toMatch(/^Cancelada: Ana Lopez/);
     expect(texts[2]).toMatch(/^Cancelada por la barbería: /);
@@ -252,8 +272,8 @@ describe("alerts in Spanish", () => {
     expect(texts[4]).toMatch(/^Pagada en línea: /);
     for (const t of texts) {
       expect(t).toMatch(/ene/); // Spanish month (January 12)
-      expect(t).not.toMatch(/Jan|Tue|Barbero/); // no English date; one Barber in this chat, so no name line
-      expect(t).toContain(`${SITE}/app/day?date=${TOMORROW}`);
+      expect(t).not.toMatch(/Jan|Tue|Phone|Note/);
+      expect(t).toContain("\nTeléfono: (718) 555-0101\nNota: Con barba");
     }
 
     const [walkIn] = await sql<{ id: string }[]>`
@@ -261,17 +281,6 @@ describe("alerts in Spanish", () => {
       values (${shop.shopId}, ${shop.alex}, ${shop.cut}, 'walk_in', 'arrived', ${at(TOMORROW, 15)}, ${at(TOMORROW, 15, 30)}, ${at(TOMORROW, 15, 30)}, 0)
       returning id`;
     await alerts().send({ shopId: shop.shopId, bookingId: walkIn.id, barberId: shop.alex, event: "created", details: {} });
-    expect(f.chats.at(-1)!.text).toMatch(/^Nueva cita: Sin cita, Corte, /);
-  });
-
-  it("one chat can take every Barber's alerts, each saying whose it is", async () => {
-    await startEs(shop.alex, 7001, "es");
-    await startEs(shop.blake, 7001, "es");
-    f.chats.length = 0;
-    const { booking } = await book(shop, { barberId: shop.blake, startsAt: at(TOMORROW, 11) });
-    await alerts().send({ shopId: shop.shopId, bookingId: booking.id, barberId: shop.blake, event: "created", details: {} });
-    expect(f.chats).toHaveLength(1);
-    expect(f.chats[0].chatId).toBe(7001);
-    expect(f.chats[0].text).toContain("\nBarbero: Blake\n");
+    expect(f.sms.at(-1)!.body).toMatch(/^Nueva cita: Sin cita, Corte, [^\n]+$/);
   });
 });

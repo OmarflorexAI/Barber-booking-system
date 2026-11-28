@@ -277,6 +277,118 @@ export function createShopAdmin(sql: Sql) {
     });
   }
 
+  /**
+   * The Services tab's one save (PRD simplified flow, R20): a haircut's details, whether Clients
+   * can book it, its one Shop price and which Barbers do it, all in one transaction. Prices live
+   * per Barber in barber_services, so `priceCents` sets every Barber's row for this Service;
+   * null keeps each Barber's own price (a per-Barber change stays on that Barber's page).
+   * Barbers switched on get `priceCents`, or the lowest price already set for this Service.
+   * Only active Barbers are switched on or off here; rows of inactive Barbers stay as they are.
+   */
+  async function saveHaircut(
+    args: ShopActor & {
+      serviceId?: string;
+      nameEn: string;
+      nameEs: string;
+      durationMin: number;
+      bufferMin: number;
+      descriptionEn: string;
+      descriptionEs: string;
+      photoUrl: string | null;
+      active: boolean;
+      priceCents: number | null;
+      barberIds: string[];
+    },
+  ): Promise<{ serviceId: string }> {
+    await requireOwner(sql, args.userId, args.shopId);
+    const nameEn = args.nameEn.trim();
+    const nameEs = args.nameEs.trim() || nameEn;
+    if (!nameEn || nameEn.length > 80 || nameEs.length > 80) throw invalid("Service name is required (max 80 characters).");
+    if (!onGrid(args.durationMin) || args.durationMin > 240) throw invalid("Duration must be a multiple of 15 minutes.");
+    if (!Number.isInteger(args.bufferMin) || args.bufferMin < 0 || args.bufferMin > 120) {
+      throw invalid("Cleaning buffer must be between 0 and 120 minutes.");
+    }
+    const descriptionEn = args.descriptionEn.trim();
+    const descriptionEs = args.descriptionEs.trim();
+    if (descriptionEn.length > 300 || descriptionEs.length > 300) throw invalid("Descriptions are up to 300 characters.");
+    if (args.photoUrl !== null && !httpsUrl(args.photoUrl)) throw invalid("Photo must be an https link.");
+    if (args.priceCents !== null && !isCents(args.priceCents)) throw invalid("Price must be a whole number of cents.");
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const barberIds = args.barberIds.map((id) => id.toLowerCase());
+    if (!barberIds.every((id) => uuid.test(id)) || new Set(barberIds).size !== barberIds.length) {
+      throw invalid("Send each Barber once.");
+    }
+    if (args.serviceId !== undefined && !uuid.test(args.serviceId)) throw notFound("Service");
+
+    return sql.begin(async (tx) => {
+      const active = await tx<{ id: string }[]>`
+        select id from public.barbers where shop_id = ${args.shopId} and active for update
+      `;
+      const activeIds = new Set(active.map((b) => b.id));
+      if (!barberIds.every((id) => activeIds.has(id))) throw notFound("Barber");
+
+      let serviceId: string;
+      if (args.serviceId) {
+        const [was] = await tx<{ active: boolean }[]>`
+          select active from public.services where id = ${args.serviceId} and shop_id = ${args.shopId} for update
+        `;
+        if (!was) throw notFound("Service");
+        // Shown again after being hidden: it goes to the end of the list Clients see.
+        const backAtEnd = args.active && !was.active;
+        await tx`
+          update public.services
+          set name_en = ${nameEn}, name_es = ${nameEs}, duration_min = ${args.durationMin}, buffer_min = ${args.bufferMin},
+              description_en = ${descriptionEn}, description_es = ${descriptionEs}, photo_url = ${args.photoUrl},
+              active = ${args.active}
+              ${backAtEnd ? tx`, sort_order = (select coalesce(max(sort_order) + 1, 0) from public.services where shop_id = ${args.shopId} and active)` : tx``}
+          where id = ${args.serviceId} and shop_id = ${args.shopId}
+        `;
+        serviceId = args.serviceId;
+      } else {
+        const [row] = await tx<{ id: string }[]>`
+          insert into public.services
+            (shop_id, name_en, name_es, duration_min, buffer_min, description_en, description_es, photo_url, active, sort_order)
+          values (
+            ${args.shopId}, ${nameEn}, ${nameEs}, ${args.durationMin}, ${args.bufferMin},
+            ${descriptionEn}, ${descriptionEs}, ${args.photoUrl}, ${args.active},
+            (select coalesce(max(sort_order) + 1, 0) from public.services where shop_id = ${args.shopId})
+          )
+          returning id
+        `;
+        serviceId = row.id;
+      }
+
+      const offered = await tx<{ barber_id: string; price_cents: number }[]>`
+        select barber_id, price_cents from public.barber_services
+        where shop_id = ${args.shopId} and service_id = ${serviceId}
+      `;
+      if (args.priceCents !== null) {
+        await tx`
+          update public.barber_services set price_cents = ${args.priceCents}
+          where shop_id = ${args.shopId} and service_id = ${serviceId}
+        `;
+      }
+      const has = new Set(offered.map((o) => o.barber_id));
+      const adding = barberIds.filter((id) => !has.has(id));
+      if (adding.length) {
+        const price = args.priceCents ?? (offered.length ? Math.min(...offered.map((o) => o.price_cents)) : null);
+        if (price === null) throw invalid("A price is needed before a Barber can offer this Service.");
+        await tx`
+          insert into public.barber_services (shop_id, barber_id, service_id, price_cents)
+          select ${args.shopId}, b, ${serviceId}, ${price} from unnest(${adding}::uuid[]) as b
+        `;
+      }
+      const dropping = [...activeIds].filter((id) => has.has(id) && !barberIds.includes(id));
+      if (dropping.length) {
+        await tx`
+          delete from public.barber_services
+          where shop_id = ${args.shopId} and service_id = ${serviceId} and barber_id = any(${dropping}::uuid[])
+        `;
+      }
+      return { serviceId };
+    });
+  }
+
   /** What one Barber charges for a Service (and optionally how long it takes them). Owner only. */
   async function setBarberPrice(
     args: ShopActor & { barberId: string; serviceId: string; priceCents: number; durationOverrideMin?: number | null },
@@ -447,6 +559,27 @@ export function createShopAdmin(sql: Sql) {
     `;
   }
 
+  /**
+   * How a Barber gets Booking alerts (simplified flow R32): `email` or `sms`. Owner only,
+   * since Barbers don't sign in. `locale` (the Owner's app language) becomes the alerts'
+   * language. Text needs the Barber's phone (INVALID_INPUT without one); whether the Shop
+   * can text is checked when each alert goes out, and it goes by email when it can't.
+   */
+  async function setBarberAlertChannel(
+    args: ShopActor & { barberId: string; channel: "email" | "sms"; locale: "en" | "es" },
+  ): Promise<void> {
+    await requireOwner(sql, args.userId, args.shopId);
+    await requireBarberInShop(sql, args.shopId, args.barberId);
+    if (args.channel !== "email" && args.channel !== "sms") throw invalid("Alerts go by email or text.");
+    if (args.locale !== "en" && args.locale !== "es") throw invalid("Alerts are in English or Spanish.");
+    const rows = await sql`
+      update public.barbers set alert_channel = ${args.channel}, alert_locale = ${args.locale}
+      where id = ${args.barberId} and shop_id = ${args.shopId}
+        and (${args.channel} = 'email' or phone_e164 is not null)
+    `;
+    if (rows.count === 0) throw invalid("Add the Barber's phone number to send alerts by text.");
+  }
+
   /** Replace a Barber's gallery, in display order (up to 6 photos). */
   async function setGallery(args: ShopActor & { barberId: string; urls: string[] }): Promise<void> {
     await authorizeForBarber(sql, args.userId, args.shopId, args.barberId);
@@ -539,6 +672,7 @@ export function createShopAdmin(sql: Sql) {
     unblockPhone,
     listBlocked,
     updateBarberProfile,
+    setBarberAlertChannel,
     setGallery,
     addBarber,
     deleteBarber,
@@ -546,6 +680,7 @@ export function createShopAdmin(sql: Sql) {
     saveService,
     archiveService,
     reorderServices,
+    saveHaircut,
     setBarberPrice,
     removeBarberPrice,
     setSpecialPrice,

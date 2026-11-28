@@ -84,28 +84,44 @@ export function createTexting({ sql, provider, config, clock = () => new Date() 
       manageUrl: `${config.siteUrl}/m/${manageTokenFor(m.bookingId, config.manageLinkSecret)}`,
       rebookUrl: `${config.siteUrl}/b/${b.slug}`,
     });
-    const segments = smsSegments(body);
+    await deliver({ shopId: m.shopId, bookingId: m.bookingId, timezone: b.timezone, from: b.sms_from_number, to: m.to, body, template: m.template });
+  }
 
+  /** Under the Shop's daily limit (else TextLimitReached), send and log one text. */
+  async function deliver(t: { shopId: string; bookingId: string; timezone: string; from: string | null; to: string; body: string; template: string }) {
+    const segments = smsSegments(t.body);
     const now = clock();
-    const today = toLocal(now, b.timezone).date;
-    const { start } = localDayRange(today, b.timezone);
+    const today = toLocal(now, t.timezone).date;
+    const { start } = localDayRange(today, t.timezone);
     const [{ used }] = await sql<{ used: number }[]>`
       select coalesce(sum(segments), 0)::int as used from public.sms_log
-      where shop_id = ${m.shopId} and sent_at >= ${start}
+      where shop_id = ${t.shopId} and sent_at >= ${start}
     `;
     if (used + segments > config.dailySegmentCap) {
-      throw new TextLimitReached(m.shopId, localDayRange(addDays(today, 1), b.timezone).start);
+      throw new TextLimitReached(t.shopId, localDayRange(addDays(today, 1), t.timezone).start);
     }
     const warnAt = Math.floor(config.dailySegmentCap * 0.8);
     if (used < warnAt && used + segments >= warnAt) {
-      console.warn("[texting] shop reached 80% of its daily text limit", { shopId: m.shopId, used: used + segments, cap: config.dailySegmentCap });
+      console.warn("[texting] shop reached 80% of its daily text limit", { shopId: t.shopId, used: used + segments, cap: config.dailySegmentCap });
     }
 
-    const sent = await provider.send({ from: b.sms_from_number ?? config.defaultFrom, to: m.to, body });
+    const sent = await provider.send({ from: t.from ?? config.defaultFrom, to: t.to, body: t.body });
     await sql`
       insert into public.sms_log (shop_id, booking_id, template, segments, provider_message_id, sent_at)
-      values (${m.shopId}, ${m.bookingId}, ${m.template}, ${segments}, ${sent.id}, ${now})
+      values (${t.shopId}, ${t.bookingId}, ${t.template}, ${segments}, ${sent.id}, ${now})
     `;
+  }
+
+  /**
+   * A Booking alert texted to a Barber (simplified flow R32). It counts against the same
+   * daily limit as Client texts; over the limit it throws TextLimitReached.
+   */
+  async function sendBarberText(m: { shopId: string; bookingId: string; to: string; body: string }): Promise<void> {
+    const [s] = await sql<{ timezone: string; sms_from_number: string | null }[]>`
+      select timezone, sms_from_number from public.shops where id = ${m.shopId}
+    `;
+    if (!s) throw new Error(`shop ${m.shopId} not found for text`);
+    await deliver({ ...m, timezone: s.timezone, from: s.sms_from_number, template: "barber_alert" });
   }
 
   /**
@@ -130,7 +146,7 @@ export function createTexting({ sql, provider, config, clock = () => new Date() 
     return action;
   }
 
-  return { send, handleReply };
+  return { send, sendBarberText, handleReply };
 }
 
 export type Texting = ReturnType<typeof createTexting>;

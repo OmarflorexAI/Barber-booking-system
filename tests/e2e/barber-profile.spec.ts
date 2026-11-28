@@ -97,7 +97,7 @@ function daysToNextMonday() {
 test("the Owner fills in Luis's profile and a Spanish-reading Client sees it on /b", async ({ page, browser }) => {
   test.setTimeout(180_000);
   await signIn(page);
-  await page.goto("/app/shop");
+  await page.goto("/app/settings/barbers");
   await page.getByRole("link", { name: /Luis/ }).click();
   await expect(page).toHaveURL(new RegExp(`/app/settings/barbers/${shop.luis}$`));
   await expect(page.getByRole("heading", { name: "Luis", level: 1 })).toBeVisible();
@@ -202,4 +202,42 @@ test("the Owner fills in Luis's profile and a Spanish-reading Client sees it on 
   const firstSlot = client.locator("main .c-time").first();
   await expect(firstSlot).toHaveText(ten);
   await ctx.close();
+});
+
+test("the Owner picks Email or Text for a Barber's alerts; Text needs a phone", async ({ page, context }) => {
+  test.setTimeout(120_000);
+  const [n] = await sql<{ id: string }[]>`
+    insert into public.barbers (shop_id, display_name, sort_order) values (${shop.id}, 'Nico', 1) returning id`;
+  await signIn(page);
+
+  await page.goto(`/app/settings/barbers/${shop.luis}`);
+  const alerts = page.getByRole("region", { name: "Alerts" });
+  await expect(alerts.getByRole("button", { name: "Email" })).toHaveAttribute("aria-pressed", "true");
+  await alerts.getByRole("button", { name: "Text" }).click();
+  await expect(alerts.getByRole("status")).toHaveText("Alerts saved.");
+  await expect(alerts.getByRole("button", { name: "Text" })).toHaveAttribute("aria-pressed", "true");
+  // This test Shop can't text yet: the Owner is told alerts go by email for now.
+  await expect(alerts.getByTestId("alert-channel-hint")).toHaveText("Your shop can't send texts yet, so alerts go by email for now.");
+  const [luis] = await sql<{ alert_channel: string; alert_locale: string }[]>`select alert_channel, alert_locale from public.barbers where id = ${shop.luis}`;
+  expect(luis).toEqual({ alert_channel: "sms", alert_locale: "en" });
+
+  await page.setViewportSize({ width: 360, height: 740 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+
+  // Nico has no phone: Text is disabled, with the reason.
+  await page.goto(`/app/settings/barbers/${n.id}`);
+  const nico = page.getByRole("region", { name: "Alerts" });
+  await expect(nico.getByRole("button", { name: "Text" })).toBeDisabled();
+  await expect(nico.getByTestId("alert-channel-hint")).toHaveText("Add this barber's phone above to send texts.");
+
+  // Spanish.
+  await context.addCookies([{ name: "lang", value: "es", url: "http://localhost:3000" }]);
+  await page.goto(`/app/settings/barbers/${shop.luis}`);
+  const es = page.getByRole("region", { name: "Avisos" });
+  await expect(es.getByRole("button", { name: "Mensaje de texto" })).toHaveAttribute("aria-pressed", "true");
+  await es.getByRole("button", { name: "Correo" }).click();
+  await expect(es.getByRole("status")).toHaveText("Avisos guardados.");
+  const [back] = await sql<{ alert_channel: string; alert_locale: string }[]>`select alert_channel, alert_locale from public.barbers where id = ${shop.luis}`;
+  expect(back).toEqual({ alert_channel: "email", alert_locale: "es" });
+  await context.addCookies([{ name: "lang", value: "en", url: "http://localhost:3000" }]);
 });

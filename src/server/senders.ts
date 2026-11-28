@@ -1,5 +1,5 @@
 import "server-only";
-import { createAlerts, type Alerts, type ChatProvider, type EmailProvider } from "./alerts";
+import { createAlerts, type Alerts, type EmailProvider } from "./alerts";
 import { createClientEmail, type ClientEmail } from "./client-email";
 import { getSql } from "./db";
 import { requireManageLinkSecret } from "./booking-engine/manage-token";
@@ -9,7 +9,6 @@ import { bookingEngine } from "./engine";
 import { createPayments, type Payments } from "./payments";
 import { createStripePayments } from "./providers/stripe";
 import { createResendEmail } from "./providers/resend";
-import { createTelegramChat } from "./providers/telegram";
 import { createTwilioSms } from "./providers/twilio";
 import { createTexting, type SmsProvider, type Texting } from "./texting";
 
@@ -33,11 +32,6 @@ const logSms: SmsProvider = {
     return { id: `log-${Date.now()}` };
   },
 };
-const logChat: ChatProvider = {
-  async send({ chatId, text }) {
-    console.info("[send:telegram]", { chatId, text });
-  },
-};
 const logEmail: EmailProvider = {
   async send({ to, subject }) {
     console.info("[send:email]", { recipients: to.length, subject });
@@ -48,12 +42,6 @@ function smsProvider(): SmsProvider {
   const accountSid = env("TWILIO_ACCOUNT_SID");
   const authToken = env("TWILIO_AUTH_TOKEN");
   return accountSid && authToken ? createTwilioSms({ accountSid, authToken }) : logSms;
-}
-
-/** The real Telegram bot, or null when TELEGRAM_BOT_TOKEN is not set. */
-export function telegramBot() {
-  const botToken = env("TELEGRAM_BOT_TOKEN");
-  return botToken ? createTelegramChat({ botToken }) : null;
 }
 
 function emailProvider(): EmailProvider {
@@ -95,13 +83,13 @@ export function clientEmail(): ClientEmail {
   return clientEmailModule;
 }
 
-/** Barber alerts, Telegram linking and the Owner's daily email (B4). */
+/** Barber alerts (by email or text) and the Owner's daily email (B4). */
 export function alerts(): Alerts {
   alertsModule ??= createAlerts({
     sql: getSql(),
-    chat: telegramBot() ?? logChat,
     email: emailProvider(),
-    config: { siteUrl: siteUrl(), botUsername: env("TELEGRAM_BOT_USERNAME") ?? "your_bot" },
+    texts: texting(),
+    config: { siteUrl: siteUrl() },
   });
   return alertsModule;
 }

@@ -3,7 +3,7 @@ import type { Sql } from "postgres";
 /**
  * The sending worker. It drains the outbox that the booking engine writes in
  * the same transaction as each change, and hands every row to a sender.
- * Providers (Twilio, Telegram/Resend, the payment provider) live behind the
+ * Providers (Twilio, Resend, the payment provider) live behind the
  * `Senders` port, so tests use fakes and providers can be swapped.
  */
 
