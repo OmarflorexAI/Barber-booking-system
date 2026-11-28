@@ -3,8 +3,8 @@ import type { CSSProperties } from "react";
 import type { SectionProps } from "./types";
 
 /**
- * The first view: a full-bleed photo of the shop (the same licensed Unsplash picture the
- * pricing band uses, darkened for contrast), the promise and one line of body. Nothing else.
+ * The first view: a full-bleed photo of the shop (a licensed landscape Unsplash picture,
+ * darkened for contrast), the promise and one line of body. Nothing else.
  * The section is pulled up by the sticky nav's height (-mt-20) so the photo runs from the very
  * top of the page and the floating nav pill sits on it. The text rises in once on load
  * (.hero-rise: opacity and translate only).
@@ -17,9 +17,10 @@ export function Hero({ t }: SectionProps) {
       className="relative isolate -mt-20 flex min-h-[88svh] flex-col overflow-hidden bg-black md:min-h-[80vh]"
     >
       <Image
-        src="/landing/photos/pricing-red-chairs.webp"
+        src="/landing/photos/hero-shop.webp"
         alt=""
         fill
+        quality={85}
         sizes="100vw"
         loading="eager"
         fetchPriority="high"

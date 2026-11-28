@@ -1,6 +1,5 @@
 import Image from "next/image";
 import type { SectionProps } from "./types";
-import { ArrowButton } from "@/components/ui/arrow-button";
 import { Check, WidePanel, type } from "./ui";
 
 /**
@@ -15,7 +14,7 @@ export function Pricing({ t }: SectionProps) {
         className="px-4 py-[calc(48px+8vh)] sm:px-6"
         background={
           <>
-            <Image src="/landing/photos/pricing-red-chairs.webp" alt="" fill sizes="100vw" className="object-cover object-center" />
+            <Image src="/landing/photos/pricing-shop.webp" alt="" fill quality={85} sizes="100vw" className="object-cover object-center" />
             <div className="absolute inset-0" style={{ background: "linear-gradient(to bottom, rgba(0,0,0,0.65), transparent)" }} />
           </>
         }
@@ -35,11 +34,11 @@ export function Pricing({ t }: SectionProps) {
               <p className="mt-4 leading-relaxed text-white">{t.offerBody}</p>
             </div>
 
-            {t.plans.map((plan, i) => (
+            {t.plans.map((plan) => (
               <div
                 key={plan.name}
                 data-card="pricing"
-                className={`flex flex-col overflow-hidden rounded-2xl border border-white/14 border-t-white/24 bg-panel md:row-span-3 md:grid md:grid-rows-subgrid md:gap-0`}
+                className="lx-card flex flex-col overflow-hidden md:row-span-3 md:grid md:grid-rows-subgrid md:gap-0"
               >
                 <div className="border-b border-white/14 p-8 md:p-10">
                   <h3 className="text-balance text-4xl font-semibold tracking-[-0.03em] text-foreground">{plan.price}</h3>
@@ -54,10 +53,11 @@ export function Pricing({ t }: SectionProps) {
                   ))}
                 </ul>
                 <div className="px-8 pb-8 pt-8 md:px-10 md:pb-10">
-                  {/* Arrow buttons: the first card's is light so it leads; the second is a raised panel. */}
-                  <ArrowButton href="/login?mode=signup" tone={i === 0 ? "primary" : "quiet"} className="w-full">
+                  {/* From Uiverse.io by e-coders - https://uiverse.io/e-coders/new-shrimp-32
+                      MIT License, Copyright (c) e-coders (E - Coders (Aasheesh Agarwal)) */}
+                  <a href="/login?mode=signup" className="lx-uiverse-btn w-full">
                     {t.navSignup}
-                  </ArrowButton>
+                  </a>
                 </div>
               </div>
             ))}

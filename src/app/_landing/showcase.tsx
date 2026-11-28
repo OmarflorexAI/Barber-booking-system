@@ -81,7 +81,7 @@ function BarberCard({ barber, t, free, href }: { barber: Barber; t: LandingDicti
     <article className="lx-card flex w-full flex-col overflow-hidden">
       <div className="lx-photo relative aspect-[5/4]">
         {barber.photoUrl ? (
-          <Image src={barber.photoUrl} alt="" fill unoptimized sizes="(min-width: 1024px) 20rem, 15.5rem" className="object-cover" />
+          <Image src={barber.photoUrl} alt="" fill quality={85} sizes="(min-width: 1024px) 20rem, 15.5rem" className="object-cover" />
         ) : (
           <span aria-hidden="true" className="lx-initials absolute inset-0 grid place-items-center text-4xl font-semibold tracking-[-0.03em]">
             {initials(barber.displayName)}
@@ -122,7 +122,7 @@ function HaircutTile({ service: s, t, href }: { service: Service; t: LandingDict
     <Link href={href} className={`lx-card lx-cut relative flex aspect-[4/5] w-full flex-col justify-end overflow-hidden ${focusRing}`}>
       {s.photoUrl ? (
         <span className="lx-photo absolute inset-0">
-          <Image src={s.photoUrl} alt="" fill unoptimized sizes="(min-width: 1024px) 12rem, (min-width: 640px) 33vw, 50vw" className="lx-cut-img object-cover" />
+          <Image src={s.photoUrl} alt="" fill quality={85} sizes="(min-width: 1024px) 12rem, (min-width: 640px) 33vw, 50vw" className="lx-cut-img object-cover" />
         </span>
       ) : (
         <span aria-hidden="true" className="lx-initials absolute inset-0" />

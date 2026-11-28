@@ -1284,16 +1284,17 @@ body:has(.landing) {
  * neutral depth); no glows. Green/amber dots are availability, the red capsule is the button.
  */
 .landing {
-  --lx-surface: oklch(20% 0.004 264);
-  --lx-rim: rgb(255 255 255 / 0.075);
-  --lx-rim-top: rgb(255 255 255 / 0.18);
-  --lx-glint: rgb(255 255 255 / 0.08);
+  --lx-surface: oklch(22% 0.004 264);
+  --lx-rim: rgb(255 255 255 / 0.09);
+  --lx-rim-top: rgb(255 255 255 / 0.24);
+  --lx-glint: rgb(255 255 255 / 0.12);
+  --lx-edge: 0 0 0 1px rgb(0 0 0 / 0.55);
   --lx-depth:
-    0 1px 1px rgb(0 0 0 / 0.45), 0 4px 10px -3px rgb(0 0 0 / 0.5), 0 18px 40px -14px rgb(0 0 0 / 0.75),
-    0 50px 100px -40px rgb(0 0 0 / 0.8);
+    var(--lx-edge), 0 1px 1px rgb(0 0 0 / 0.5), 0 3px 6px -2px rgb(0 0 0 / 0.55),
+    0 12px 24px -8px rgb(0 0 0 / 0.6), 0 28px 48px -20px rgb(0 0 0 / 0.7);
   --lx-depth-hi:
-    0 1px 2px rgb(0 0 0 / 0.55), 0 8px 18px -6px rgb(0 0 0 / 0.6), 0 26px 52px -16px rgb(0 0 0 / 0.85),
-    0 64px 120px -44px rgb(0 0 0 / 0.9);
+    var(--lx-edge), 0 1px 2px rgb(0 0 0 / 0.55), 0 6px 12px -4px rgb(0 0 0 / 0.6),
+    0 20px 36px -12px rgb(0 0 0 / 0.7), 0 40px 64px -24px rgb(0 0 0 / 0.75);
 }
 .landing .lx-h2 {
   display: flex;
@@ -1327,16 +1328,31 @@ body:has(.landing) {
   color: var(--l-fg);
 }
 .landing .lx-card {
-  background: var(--lx-surface);
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.035), rgb(255 255 255 / 0) 38%),
+    var(--lx-surface);
   border: 1px solid var(--lx-rim);
   border-top-color: var(--lx-rim-top);
   border-radius: 1.25rem;
   box-shadow:
     inset 0 1px 0 var(--lx-glint),
+    inset 0 -1px 0 rgb(0 0 0 / 0.35),
     var(--lx-depth);
 }
+/* The photo sits flush in the card (the card's overflow clips it to the radius); a hairline of
+   light on top of the picture reads as glass over it, like the Client cards' lit edge. */
 .landing .lx-photo {
   background: oklch(24% 0.004 264);
+}
+.landing .lx-photo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.16),
+    inset 0 -1px 0 rgb(0 0 0 / 0.4);
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.05), rgb(255 255 255 / 0) 28%);
 }
 .landing .lx-initials {
   color: rgb(255 255 255 / 0.7);
@@ -1403,7 +1419,7 @@ body:has(.landing) {
   color: rgb(255 255 255 / 0.78);
 }
 .landing .lx-cut {
-  transition: translate 0.25s cubic-bezier(0.2, 0, 0, 1);
+  transition: translate 0.25s cubic-bezier(0.2, 0, 0, 1), box-shadow 0.25s cubic-bezier(0.2, 0, 0, 1);
 }
 .landing .lx-cut-img {
   transition: scale 0.5s cubic-bezier(0.2, 0, 0, 1);
@@ -1411,6 +1427,10 @@ body:has(.landing) {
 @media (hover: hover) {
   .landing .lx-cut:hover {
     translate: 0 -2px;
+    box-shadow:
+      inset 0 1px 0 var(--lx-glint),
+      inset 0 -1px 0 rgb(0 0 0 / 0.35),
+      var(--lx-depth-hi);
   }
   .landing .lx-cut:hover .lx-cut-img {
     scale: 1.04;
@@ -1419,6 +1439,68 @@ body:has(.landing) {
 @media (prefers-reduced-motion: reduce) {
   .landing :is(.lx-cut, .lx-cut-img) {
     transition: none;
+  }
+}
+
+/* From Uiverse.io by e-coders - https://uiverse.io/e-coders/new-shrimp-32
+   MIT License, Copyright (c) e-coders (E - Coders (Aasheesh Agarwal))
+   Adapted: colors inverted for the near-black landing ground (light outline and text at rest,
+   light fill with dark text on hover), Hanken Grotesk, a focus ring, and no movement when
+   reduced motion is on. It is a link, so it centers its label with flex. */
+.landing .lx-uiverse-btn {
+  appearance: none;
+  background-color: transparent;
+  border: 0.125em solid #ececec;
+  border-radius: 0.9375em;
+  box-sizing: border-box;
+  color: #ececec;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: normal;
+  margin: 0;
+  min-height: 3.75em;
+  min-width: 0;
+  outline: none;
+  padding: 1em 2.3em;
+  text-align: center;
+  text-decoration: none;
+  transition: all 300ms cubic-bezier(0.23, 1, 0.32, 1);
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  will-change: transform;
+}
+.landing .lx-uiverse-btn:disabled {
+  pointer-events: none;
+}
+.landing .lx-uiverse-btn:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+@media (hover: hover) {
+  .landing .lx-uiverse-btn:hover {
+    color: #1a1a1a;
+    background-color: #ececec;
+    box-shadow: rgba(0, 0, 0, 0.25) 0 8px 15px;
+    transform: translateY(-2px);
+  }
+}
+.landing .lx-uiverse-btn:active {
+  box-shadow: none;
+  transform: translateY(0);
+}
+@media (prefers-reduced-motion: reduce) {
+  .landing .lx-uiverse-btn {
+    transition: color 0.01ms, background-color 0.01ms;
+  }
+  .landing .lx-uiverse-btn:hover,
+  .landing .lx-uiverse-btn:active {
+    transform: none;
   }
 }
 

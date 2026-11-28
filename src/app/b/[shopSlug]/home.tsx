@@ -23,8 +23,8 @@ const stagger = (i: number) => ({ "--i": i }) as React.CSSProperties;
  * haircuts as photo tiles, and a footer with where to find the Shop. A server component: no
  * client JS beyond the shell's nav. Only the hero enters (.c-in, once); the rest is still.
  *
- * Images: Storage URLs, already sized on upload (<= 1600 px). next.config has no remotePatterns
- * for Storage, so they go through next/image unoptimized (lazy loading, sizes, no optimizer).
+ * Images: Storage URLs (1200-2400 px sources). next.config allows the Storage public path in
+ * images.remotePatterns, so next/image resizes them (AVIF/WebP, srcset from sizes) and lazy-loads.
  */
 export function ClientHome({ catalog, locale, now }: { catalog: Catalog; locale: Locale; now: Date }) {
   const t = dictionaries[locale];
@@ -92,7 +92,7 @@ function Hero({ shop, t, locale, bookHref }: { shop: Shop; t: Dictionary; locale
     <div className={`c-home-hero relative mx-[calc(50%-50vw)] -mt-(--cbar-h) overflow-hidden ${shop.coverUrl ? "" : "c-home-hero-plain"}`}>
       {shop.coverUrl && (
         // Above the fold: fetched first.
-        <Image src={shop.coverUrl} alt="" fill unoptimized sizes="100vw" loading="eager" fetchPriority="high" className="c-in-photo object-cover" />
+        <Image src={shop.coverUrl} alt="" fill quality={85} sizes="100vw" loading="eager" fetchPriority="high" className="c-in-photo object-cover" />
       )}
       <div aria-hidden="true" className="c-home-hero-shade absolute inset-0" />
       <div className="relative mx-auto flex w-full max-w-3xl flex-col items-center px-4 pt-[calc(var(--cbar-h)+1.75rem)] pb-5 text-center lg:pt-[calc(var(--cbar-h)+3rem)] lg:pb-8">
@@ -144,7 +144,7 @@ function BarberCard({ barber, t, locale, now, tz, href }: { barber: Barber; t: D
     <article className="c-card c-home-barber flex w-full flex-col overflow-hidden">
       <div className="c-photo relative aspect-[5/4] rounded-none!">
         {barber.photoUrl ? (
-          <Image src={barber.photoUrl} alt="" fill unoptimized sizes="(min-width: 1024px) 20rem, 15.5rem" className="object-cover" />
+          <Image src={barber.photoUrl} alt="" fill quality={85} sizes="(min-width: 1024px) 20rem, 15.5rem" className="object-cover" />
         ) : (
           <span aria-hidden="true" className="c-home-initials absolute inset-0 grid place-items-center text-4xl font-semibold tracking-[-0.03em]">
             {initials(barber.displayName)}
@@ -188,7 +188,7 @@ function HaircutTile({ service: s, t, locale, href }: { service: Service; t: Dic
     <Link href={href} className={`c-card c-home-cut lift press relative flex aspect-[4/5] w-full flex-col justify-end overflow-hidden ${focusRing}`}>
       {s.photoUrl ? (
         <span className="c-photo absolute inset-0 rounded-none!">
-          <Image src={s.photoUrl} alt="" fill unoptimized sizes="(min-width: 1024px) 15rem, (min-width: 640px) 33vw, 50vw" className="object-cover" />
+          <Image src={s.photoUrl} alt="" fill quality={85} sizes="(min-width: 1024px) 15rem, (min-width: 640px) 33vw, 50vw" className="object-cover" />
         </span>
       ) : (
         <span aria-hidden="true" className="c-home-tile absolute inset-0" />
@@ -254,7 +254,7 @@ const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, "")}`;
 function Logo({ shop, alt }: { shop: Shop; alt: string }) {
   return (
     <span className="c-home-logo relative block size-20 overflow-hidden rounded-full lg:size-24">
-      <Image src={shop.logoUrl!} alt={alt} fill unoptimized sizes="6rem" className="object-cover" />
+      <Image src={shop.logoUrl!} alt={alt} fill sizes="6rem" className="object-cover" />
     </span>
   );
 }
