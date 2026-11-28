@@ -23,8 +23,26 @@ Last updated: 2026-11-27. Simplified flow steps 1, 2, 3 (Owner Home) and 6 are d
 - Landing (user's list): the page is now hero → demo showcase → Setup → Pricing → footer. The hero photo runs behind the floating nav, is darker, and has no buttons and no step strip. Removed: Why ("Every call stops a cut"), How it works ("From the counter to the chair", with its phone shots), FAQ and the lead form. The new `showcase.tsx` shows demo-shop's real Barbers (photo, specialties, live availability via `'use cache'` + `cacheLife("minutes")`) and haircut tiles; each links to `/b/demo-shop/book?barber=|service=` (the user reversed the "no /b/ links" rule). Nav, footer and Pricing point to Sign up (`/login?mode=signup`); so do the in-app "Talk to us" buttons (Upgrade sheet, Client nav), whose label is unchanged.
 - Open: `src/app/lead-form.tsx` and the lead server action are now unused; `CONTACT_ID`/`FORM_ID` in `_landing/ui.tsx` are unused; `scripts/landing-shots.mjs` and `public/landing/shots/` are unused; DESIGN.md lines ~125 and ~198 still describe the old landing.
 
+**Step 4 route map (decided 2026-11-27 by the orchestrator, building now):** tabs Home `/app/day` (kept) · Bookings `/app/bookings` · Clients `/app/clients` · Services `/app/services` · Profile `/app/profile`. Forwards: `/app` → `/app/day`; `/app/shop` and `/app/settings` → `/app/profile`; `/app/settings/services` → `/app/services`; `/app/settings/blocklist` → `/app/clients`. `/app/dashboard` stays as Reports (linked from Home, no tab). The other `/app/settings/*` pages stay as Profile sub-pages at their URLs.
+
+**Step 4 built 2026-11-28 (uncommitted until the user OKs):**
+- **Tabs:** five Owner tabs, with Profile at `/app/profile` and old URLs forwarded in `next.config.ts`.
+- **Clients** (`src/server/clients/`): search, stats, history, Block/Unblock. The blocklist page is deleted.
+- **Services:** Haircuts | Offers. `saveHaircut` sets one Shop price across `barber_services`, and the old settings/services page is deleted.
+- **Bookings:** calendar plus "+ New booking". The engine got `createBooking({bookedBy})` for staff phone bookings and `logWalkIn({client})`.
+- **Barber alerts:** Email or Text (migration `20261127100000_barber_alert_channel.sql`, applied to dev: `alert_channel`, `alert_locale`). Text falls back to email, the alert includes the Client's note, and Telegram code is removed (the `barber_telegram` table is kept).
+- **Landing:** premium `lx-card` finish, 6 Barbers (Lenin made bookable on the dev DB), Uiverse button on Pricing (colors inverted for the dark ground, credit kept).
+- **Images:** `images.remotePatterns` set and `unoptimized` removed; new 3200px hero (`hero-shop.webp`) and pricing photo (`pricing-shop.webp`); demo photos re-uploaded at high resolution (dev DB only).
+- **Checks:** all green: typecheck, lint, unit 35, engine 240, every e2e spec. The one exception is `book-pay-online`, which needs `npm run stripe:listen` running.
+- **Open:**
+  - Staff phone bookings still use the Client 30-min/30-day window.
+  - The Bookings tab shows no now line.
+  - The alert language follows the Owner's app language.
+  - `settings.note`, `settings.rows.*` and `settings.services` dictionary keys look unused.
+  - The `Switch` in prices-list.tsx could be shared.
+
 **Start here next session:**
-1. **Step 4** (the Bookings, Clients, Services and Profile tabs, Barber alerts by Email/Text with Telegram removed, and the note in the alert). **Then step 5** (Offers).
+1. **Step 5** (Offers).
 2. **After step 4:** update the landing's How it works (earnings, alert channel) and re-run `npm run landing:shots`.
 
 **Waiting on the user:**
