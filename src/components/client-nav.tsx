@@ -64,7 +64,7 @@ export function ClientNav({ locale, t, backHref }: { locale: Locale; t: ClientNa
               <ThemeSwitcher labels={t.themeSwitch} className="c-nav-theme" />
               {backHref && (
                 <span className="hidden md:block">
-                  <LiquidMetalButton href={`${backHref === "/es" ? "/es" : "/"}#contact`} size="sm">
+                  <LiquidMetalButton href="/login?mode=signup" size="sm">
                     {t.talkToUs}
                   </LiquidMetalButton>
                 </span>

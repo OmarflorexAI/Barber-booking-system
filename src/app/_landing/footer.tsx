@@ -2,7 +2,7 @@ import Link from "next/link";
 import { cacheLife } from "next/cache";
 import { LogoMark } from "@/components/brand/logo";
 import type { SectionProps } from "./types";
-import { CONTACT_ID, Container, focusRing } from "./ui";
+import { Container, focusRing } from "./ui";
 
 const base = `group inline-flex min-h-11 items-center rounded-md text-sm transition-colors duration-200 motion-reduce:transition-none ${focusRing}`;
 const link = `${base} min-w-11 text-muted-foreground hover:text-foreground focus-visible:text-foreground`;
@@ -25,10 +25,8 @@ async function Year() {
  */
 export function Footer({ t }: SectionProps) {
   const sections = [
-    { href: "#how", label: t.nav.how },
     { href: "#setup", label: t.nav.setup },
     { href: "#pricing", label: t.nav.pricing },
-    { href: "#faq", label: t.nav.faq },
   ];
   return (
     <footer className="l-foot pt-[calc(48px+6vh)] pb-[calc(16px+2vh)]">
@@ -48,8 +46,8 @@ export function Footer({ t }: SectionProps) {
               </span>
             </a>
             <p className="mt-5 max-w-[40ch] text-base leading-relaxed text-muted-foreground">{t.footer}</p>
-            <a href={`#${CONTACT_ID}`} className={`mt-4 gap-1.5 font-medium text-foreground ${base}`}>
-              <span className={drawn}>{t.navCta}</span>
+            <a href="/login?mode=signup" className={`mt-4 gap-1.5 font-medium text-foreground ${base}`}>
+              <span className={drawn}>{t.navSignup}</span>
               <span aria-hidden="true" className="transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none">
                 →
               </span>

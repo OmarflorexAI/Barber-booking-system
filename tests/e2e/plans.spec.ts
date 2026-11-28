@@ -98,7 +98,7 @@ test("a Free Shop: no online payment on /b, Pro tags and the upgrade sheet in Se
   await expect(sheet.getByText("Online card payments")).toBeVisible();
   await expect(sheet.getByText("Texts to Clients")).toBeVisible();
   await expect(sheet.getByText("Telegram alerts for Barbers")).toBeVisible();
-  await expect(sheet.getByRole("link", { name: "Talk to us" })).toHaveAttribute("href", "/#contact");
+  await expect(sheet.getByRole("link", { name: "Talk to us" })).toHaveAttribute("href", "/login?mode=signup");
   expect(await axe(page)).toEqual([]);
   await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
@@ -115,7 +115,7 @@ test("a Free Shop: no online payment on /b, Pro tags and the upgrade sheet in Se
   await page.getByRole("button", { name: /Avisos por Telegram/ }).click();
   const es = page.getByRole("dialog", { name: "Pídenos el plan Pro" });
   await expect(es.getByText("Pro cuesta $50 al mes.")).toBeVisible();
-  await expect(es.getByRole("link", { name: "Habla con nosotros" })).toHaveAttribute("href", "/es#contact");
+  await expect(es.getByRole("link", { name: "Habla con nosotros" })).toHaveAttribute("href", "/login?mode=signup");
   await es.getByRole("button", { name: "Cerrar" }).click();
   await expect(es).toBeHidden();
   await context.addCookies([{ name: "lang", value: "en", url: "http://localhost:3000" }]);

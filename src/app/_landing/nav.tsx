@@ -34,7 +34,7 @@ function HeaderLayer({ name, children }: { name: string; children: ReactNode }) 
  * section links centered (hover: muted to ink and a hairline drawn from the centre), the
  * "Log in" and a liquid metal "Sign up" on the right. No language switch: the page is English and
  * browsers offer Spanish speakers a translation.
- * "Talk to us" lives on in the hero and the contact section. Scrolling down contracts it (narrower and shorter),
+ * Scrolling down contracts it (narrower and shorter),
  * scrolling up opens it again (`useCompactOnScroll` + `.nav-*` rules in globals.css). The
  * header box itself never changes size; only clip and translate move, so nothing below shifts.
  * Below md the links move into a glass card under the bar: Escape or a link tap closes it,
@@ -42,10 +42,8 @@ function HeaderLayer({ name, children }: { name: string; children: ReactNode }) 
  */
 export function Nav({ t }: { t: NavText }) {
   const links = [
-    { href: "#how", label: t.nav.how },
     { href: "#setup", label: t.nav.setup },
     { href: "#pricing", label: t.nav.pricing },
-    { href: "#faq", label: t.nav.faq },
   ];
   // No ?lang: the login page goes by the saved language, else the browser's.
   const loginHref = "/login";

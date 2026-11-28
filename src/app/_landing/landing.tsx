@@ -2,18 +2,14 @@ import type { Metadata } from "next";
 import { ViewTransition, type ReactNode } from "react";
 import { landingText as t } from "@/lib/i18n/landing";
 import { SITE_URL } from "@/lib/site";
-import { Velaris } from "@/components/ui/velaris";
-import { Contact } from "./contact";
-import { Faq } from "./faq";
 import { Footer } from "./footer";
 import { Hero } from "./hero";
-import { HowItWorks } from "./how";
 import { HtmlLang } from "./html-lang";
 import { Nav } from "./nav";
 import { Pricing } from "./pricing";
 import { Setup } from "./setup";
+import { Showcase } from "./showcase";
 import { focusRing } from "./ui";
-import { Why } from "./why";
 
 /**
  * Title, description, canonical and Open Graph text. Static, so it lands in <head>.
@@ -84,8 +80,8 @@ function Swap({ children }: { children: ReactNode }) {
 }
 
 /**
- * The landing page that sells Barber Master to Shop Owners, at /, fully static. Clients use
- * their Shop's /b/<slug> link instead.
+ * The landing page that sells Barber Master to Shop Owners, at /. Static apart from the demo
+ * showcase, a cached read of demo-shop (showcase.tsx) whose cards open its booking page.
  */
 export function Landing() {
   const props = { t };
@@ -108,10 +104,7 @@ export function Landing() {
           <Hero {...props} />
         </Swap>
         <Swap>
-          <Why {...props} />
-        </Swap>
-        <Swap>
-          <HowItWorks {...props} />
+          <Showcase />
         </Swap>
         <Swap>
           <Setup {...props} />
@@ -119,17 +112,6 @@ export function Landing() {
         <Swap>
           <Pricing {...props} />
         </Swap>
-        {/* FAQ and Contact share one slow brand gradient behind them (decorative, no text).
-            It stays live under the page swap. */}
-        <div className="relative isolate">
-          <Velaris className="velaris-band" height="100%" speed={1} releaseOffscreen />
-          <Swap>
-            <Faq {...props} />
-          </Swap>
-          <Swap>
-            <Contact {...props} />
-          </Swap>
-        </div>
       </main>
       <Swap>
         <Footer {...props} />

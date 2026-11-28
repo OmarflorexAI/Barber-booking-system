@@ -104,7 +104,7 @@ export function UpgradeSheet({ locale, open, onClose }: { locale: Locale; open: 
           </p>
           <p className="leading-relaxed text-muted">{s.how}</p>
 
-          <a href={locale === "es" ? "/es#contact" : "/#contact"} className="btn-primary w-full">
+          <a href="/login?mode=signup" className="btn-primary w-full">
             {s.talk}
           </a>
         </div>

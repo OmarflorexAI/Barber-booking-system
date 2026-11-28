@@ -1,19 +1,7 @@
-import { config } from "dotenv";
 import { expect, test } from "@playwright/test";
-import postgres from "postgres";
 import { landingText as en } from "../../src/lib/i18n/landing";
 
-config({ path: ".env.local", quiet: true });
-
-/** The landing page that sells Barber Master to Shop Owners: English only, the free-month form, the demo link. */
-const sql = postgres(process.env.DATABASE_URL!, { prepare: false, max: 1 });
-const TAG = `E2E Lead ${Date.now()}`;
-
-test.afterAll(async () => {
-  await sql`delete from public.leads where shop_name like ${`${TAG}%`}`;
-  await sql.end();
-});
-
+/** The landing page that sells Barber Master to Shop Owners: English only, the hero, the demo showcase, setup and pricing. */
 test("opens in English for an English phone", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveURL(/\/$/);
@@ -80,77 +68,68 @@ test.describe("JavaScript off", () => {
   });
 });
 
-test("an Owner leaves their number and the lead is saved", async ({ page }) => {
-  const shop = `${TAG} Fresh Cuts`;
-  // A new number each run: the same phone within a short window counts as a repeat and isn't saved twice.
-  const phone = `(718) 555-01${String(Math.floor(Math.random() * 100)).padStart(2, "0")}`;
+// The showcase after the hero reads demo-shop live (supabase/seed.sql). Read-only: books nothing.
+test("the demo showcase's Barber buttons open booking with that Barber picked", async ({ page }) => {
   await page.goto("/");
-  const form = page.locator("#free-month");
-  await form.getByLabel(en.shopName).fill(shop);
-  await form.getByLabel(en.ownerName).fill("E2E Owner");
-  await form.getByLabel(en.phone).fill(phone);
-  const send = form.getByRole("button", { name: en.send, exact: true });
-  await expect(send).toBeEnabled(); // waits for the bot check
-  await send.click();
-
-  await expect(page.getByRole("status")).toContainText(en.thanksTitle);
-  const rows = await sql`select owner_name, locale from public.leads where shop_name = ${shop}`;
-  expect(rows).toHaveLength(1);
-  expect(rows[0]).toMatchObject({ owner_name: "E2E Owner", locale: "en" });
+  const demo = page.locator("#demo");
+  await expect(demo.getByRole("heading", { level: 2 })).toHaveText(en.showcase.title);
+  // Every card and tile opens the demo Shop's booking page, never anything else under /b/.
+  const links = page.locator('a[href*="/b/"]');
+  expect(await links.count()).toBeGreaterThan(0);
+  for (const href of await links.evaluateAll((as) => as.map((a) => a.getAttribute("href")))) {
+    expect(href).toMatch(/^\/b\/demo-shop\/book\?(barber|service)=[0-9a-f-]{36}$/);
+  }
+  const card = demo.getByRole("article").filter({ has: page.getByRole("heading", { name: "Carlos" }) });
+  // A real availability line, never a rating or a count.
+  await expect(card).toContainText(/Available today|Next: |No openings soon/);
+  const book = card.getByRole("link", { name: en.showcase.bookWith("Carlos") });
+  expect((await book.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await book.click();
+  await expect(page).toHaveURL(/\/b\/demo-shop\/book\?barber=[0-9a-f-]{36}$/);
+  await expect(page.getByRole("region", { name: "Barber" })).toContainText("Carlos");
 });
 
-test("the landing links to no live booking page (Clients book only from a Shop's own link or QR)", async ({ page }) => {
+test("a demo haircut tile opens booking with that haircut picked", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator('a[href*="/b/"]')).toHaveCount(0);
-  await expect(page.getByText("Try it: tap a service")).toHaveCount(0);
+  const tile = page.locator("#demo").getByRole("link", { name: /^Skin fade\b/ });
+  await tile.scrollIntoViewIfNeeded();
+  await tile.click();
+  await expect(page).toHaveURL(/\/b\/demo-shop\/book\?service=[0-9a-f-]{36}$/);
+  await expect(page.getByRole("region", { name: "Haircut" })).toContainText("Skin fade");
+  await expect(page.getByRole("list", { name: "Choose a haircut" })).toHaveCount(0);
 });
 
-test("the hero is a full-bleed photo with the four steps (no phone), and How it works shows real screenshots, lazily", async ({ page }) => {
+test("the hero is a full-bleed photo with the h1 and no buttons", async ({ page }) => {
   await page.goto("/");
   const hero = page.locator("#top img").first();
   await expect(hero).toHaveAttribute("loading", "eager");
   await expect(hero).toHaveAttribute("fetchpriority", "high");
-  await expect(hero).toHaveAttribute("sizes", "100vw");
   await expect.poll(() => hero.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBeGreaterThan(0);
   await expect(page.locator("#top img")).toHaveCount(1);
-  const steps = page.locator("#top ol > li");
-  await expect(steps).toHaveCount(4);
-  for (const [i, label] of en.heroSteps.entries()) await expect(steps.nth(i)).toHaveText(label);
-
-  for (const alt of [en.shots.book, en.shots.done]) {
-    const shot = page.getByRole("img", { name: alt });
-    await expect(shot).toHaveAttribute("loading", "lazy");
-    await shot.scrollIntoViewIfNeeded();
-    await expect.poll(() => shot.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBeGreaterThan(0);
-  }
+  await expect(page.locator("#top").getByRole("heading", { level: 1 })).toHaveText(en.heroTitle);
+  await expect(page.locator("#top").getByRole("button")).toHaveCount(0);
+  await expect(page.locator("#top").getByRole("link")).toHaveCount(0);
   await expect(page.locator('main img[loading="eager"]')).toHaveCount(1);
 });
 
-test("the story runs in four steps, and every section the nav names exists", async ({ page }) => {
+test("the page is hero, demo, setup and pricing; the removed sections are gone and no link points at a missing anchor", async ({ page }) => {
   await page.goto("/");
-  const steps = page.locator("#how ol > li");
-  await expect(steps).toHaveCount(4);
-  for (const [i, step] of en.how.entries()) await expect(steps.nth(i)).toContainText(step.title);
-  for (const id of ["how", "setup", "pricing", "faq", "contact"]) await expect(page.locator(`#${id}`)).toHaveCount(1);
-  // The retired pretend phone is gone, and the copy names no channel we are about to drop.
+  for (const id of ["top", "demo", "setup", "pricing"]) await expect(page.locator(`#${id}`)).toHaveCount(1);
+  for (const id of ["how", "why", "faq", "contact", "free-month"]) await expect(page.locator(`#${id}`)).toHaveCount(0);
+  await expect(page.locator("details")).toHaveCount(0);
+  await expect(page.locator("form")).toHaveCount(0);
   await expect(page.getByText(/telegram/i)).toHaveCount(0);
-});
-
-test("no sideways scroll at 360px, and the hero's buttons are big enough to tap", async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 780 });
-  await page.goto("/");
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
-  for (const name of [en.heroCta, en.heroHow]) {
-    const box = await page.locator("#top").getByRole("link", { name, exact: true }).boundingBox();
-    expect(box!.height).toBeGreaterThanOrEqual(44);
+  const hashes = await page.locator('a[href^="#"]').evaluateAll((as) => as.map((a) => a.getAttribute("href")!.slice(1)).filter(Boolean));
+  expect(hashes.length).toBeGreaterThan(0);
+  for (const id of new Set(hashes)) await expect(page.locator(`[id="${id}"]`)).toHaveCount(1);
+  // Pricing and the footer send people to the same sign-up page as the nav.
+  for (const scope of ["#pricing", "footer"]) {
+    await expect(page.locator(scope).getByRole("link", { name: en.navSignup }).first()).toHaveAttribute("href", "/login?mode=signup");
   }
 });
 
-test("the questions open one at a time", async ({ page }) => {
+test("no sideways scroll at 360px", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
   await page.goto("/");
-  const [first, second] = [en.faq[0].q, en.faq[1].q].map((q) => page.locator("details", { has: page.getByText(q, { exact: true }) }));
-  await expect(first).toHaveAttribute("open", "");
-  await second.locator("summary").click();
-  await expect(second).toHaveAttribute("open", "");
-  await expect(first).not.toHaveAttribute("open", "");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 });

@@ -7,64 +7,33 @@ const en = {
   staffSignIn: "Staff sign in",
   skipLink: "Skip to content",
 
-  nav: { how: "How it works", setup: "Setup", pricing: "Pricing", faq: "FAQ" },
+  nav: { setup: "Setup", pricing: "Pricing" },
   navLabel: "Sections",
   navMenu: "Menu",
-  navCta: "Talk to us",
   navLogin: "Log in",
   navSignup: "Sign up",
 
   heroTitle: "Stop answering the phone in the middle of a cut.",
   heroBody:
     "Clients scan the QR code on your counter and book on their phone. Your barber gets an alert. We set it up with you, and the first month is free.",
-  heroCta: "Get your free month",
-  heroHow: "See how it works",
-  heroStepsLabel: "How it runs in your shop",
-  heroSteps: ["Share your link", "Clients book", "Barbers get alerted", "You see the day"],
 
-  // The real screenshots of the demo Shop's Client pages used in How it works (public/landing/shots, `npm run landing:shots`).
-  shots: {
-    book: "The one-screen booking: barber Dre and a 30-minute haircut for $30 are chosen, a day is picked in the row of days and the first free time in the grid below.",
-    done: "The done screen: a check mark over “You're booked”, the haircut with Dre, the day and time, the price, the shop's address, and an Add to calendar button.",
-    bookCaption: "Pick a time",
-    doneCaption: "Booked",
+  // The showcase after the hero: the demo Shop's real Barbers and haircuts, read live (showcase.tsx).
+  showcase: {
+    title: "See it working: a real demo shop",
+    body: (shop: string) =>
+      `${shop} is our demo shop. These are its barbers, its haircuts and the times they're really free. Tap one to open the booking page your clients would see.`,
+    barbersTitle: (shop: string) => `Meet the barbers at ${shop}`,
+    haircutsTitle: "Haircuts",
+    specialties: "Specialties",
+    availableToday: "Available today",
+    tomorrow: "Tomorrow",
+    nextFree: (when: string) => `Next: ${when}`,
+    noOpenings: "No openings soon",
+    bookWith: (name: string) => `Book with ${name}`,
+    from: "from",
+    min: "min",
+    regularPrice: "Regular price",
   },
-
-  // Why it matters, with the things that work today under it.
-  whyTitle: "Every call stops a cut.",
-  whyLead: "Right now your bookings are all over the place.",
-  whyBody:
-    "They come in by phone, by WhatsApp, in Instagram DMs and in the notebook by the register. Every call means a barber puts the clippers down to check who's free, while the client in the chair waits. Barber Master gives every booking one place to land.",
-  factsLabel: "What works today",
-  facts: [
-    "No app or account for your clients",
-    "English and Español on every client screen",
-    "Clients add the booking to their calendar",
-    "“Any available barber” books a free barber and spreads the work evenly",
-    "Walk-ins go on the same day as bookings",
-    "Your client list stays yours. Export it any time.",
-  ],
-
-  howTitle: "From the counter to the chair",
-  howBody: "Four steps, and nobody has to pick up the phone.",
-  how: [
-    {
-      title: "Put your QR code on the counter",
-      body: "Your shop gets its own booking link and a QR code to print. Put it by the register, on the mirror and in your Instagram bio.",
-    },
-    {
-      title: "Clients book on one screen",
-      body: "They scan it and see your barbers and haircuts. They pick a time and confirm, with no app and no account.",
-    },
-    {
-      title: "Your barber gets an alert",
-      body: "A message for every new, moved or cancelled booking: who's coming, for which haircut, and when.",
-    },
-    {
-      title: "You see the whole day",
-      body: "Every booking and walk-in on one screen, with the barber, the haircut and the price. Mark who arrived, and see each week's numbers on the Dashboard.",
-    },
-  ],
 
   // Setup and the first month, as one timeline.
   setupTitle: "We set it up with you. The first month is free.",
@@ -124,20 +93,6 @@ const en = {
     },
   ],
 
-  faqTitle: "Questions owners ask",
-  faq: [
-    { q: "Do my clients need to download an app?", a: "No. They scan the QR code or open your link and book in their phone's browser. No account, no password." },
-    { q: "Do I need a card reader?", a: "No. Clients can pay at the shop, the way they do today." },
-    { q: "What about walk-ins?", a: "Keep taking them. Add them on the day screen, so online clients never get a time that's already taken." },
-    {
-      q: "How much is it after the free month?",
-      a: "$50 a month. There's no contract: you can cancel anytime, and you take your client list with you.",
-    },
-    { q: "Who sees my clients' information?", a: "Only your shop. We never sell it or use it to advertise, and we never store card numbers." },
-  ],
-
-  formTitle: "Get your free month",
-  formBody: "Leave your number and we'll call or text you within a day to set up a visit.",
   shopName: "Shop name",
   ownerName: "Your name",
   phone: "Mobile phone",
