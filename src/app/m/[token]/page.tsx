@@ -292,22 +292,24 @@ function Summary({
     booking.paymentMethod === "online" && booking.paymentStatus !== "unpaid" ? (booking.paymentStatus === "refunded" ? m.refundedTag : m.paidOnline) : null;
 
   return (
-    <section aria-labelledby="booking-status" className="c-card m-ticket c-in relative overflow-hidden" style={stagger(0)}>
-      <StatusLine view={view} m={m} />
-      <dl className={inactive ? "text-muted" : "text-ink"}>
-        <div className="px-5 pt-5 pb-5">
-          <dt className="sr-only">{m.when}</dt>
-          <dd className="flex flex-col gap-1.5">
-            <span className="text-sm font-medium text-muted">{longDay(booking.startsAt, tz, locale)}</span>
-            <span className={`font-mono text-[2rem] leading-none font-medium tracking-[-0.03em] tabular-nums ${struck ? "line-through decoration-2" : ""}`}>
-              {clock(booking.startsAt, tz, locale)}
-            </span>
-          </dd>
-        </div>
-
+    <section aria-labelledby="booking-status" className="m-ticket c-in relative" style={stagger(0)}>
+      <div className="m-ticket-top">
+        <StatusLine view={view} m={m} />
+        <dl className={inactive ? "text-muted" : "text-ink"}>
+          <div className="px-5 pt-5 pb-[1.875rem]">
+            <dt className="sr-only">{m.when}</dt>
+            <dd className="flex flex-col gap-1.5">
+              <span className="text-sm font-medium text-muted">{longDay(booking.startsAt, tz, locale)}</span>
+              <span className={`font-mono text-[2rem] leading-none font-medium tracking-[-0.03em] tabular-nums ${struck ? "line-through decoration-2" : ""}`}>
+                {clock(booking.startsAt, tz, locale)}
+              </span>
+            </dd>
+          </div>
+        </dl>
+      </div>
+      <dl className={`m-ticket-bottom ${inactive ? "text-muted" : "text-ink"}`}>
         <Perforation />
-
-        <div className="flex items-center gap-3 px-5 pt-4 pb-4">
+        <div className="flex items-center gap-3 px-5 pt-[1.625rem] pb-4">
           <dt className="sr-only">{m.barber}</dt>
           <dd className="contents">
             <Avatar name={data.barberName} photoUrl={data.barberPhotoUrl} muted={inactive} />
@@ -330,15 +332,10 @@ function Summary({
   );
 }
 
-/** The ticket's tear line: a dashed rule with a half-circle notch bitten out of each edge. */
+/** The ticket's tear line: a dashed rule at the seam. The half-circle bites are real cut-outs
+ *  (masks on the two halves, see .m-ticket-top / .m-ticket-bottom), so the ground shows through. */
 function Perforation() {
-  return (
-    <div aria-hidden="true" className="relative h-5">
-      <span className="m-tear absolute inset-x-6 top-1/2 border-t border-dashed border-line" />
-      <span className="m-notch absolute top-0 -left-2.5 h-5 w-5 rounded-full" />
-      <span className="m-notch absolute top-0 -right-2.5 h-5 w-5 rounded-full" />
-    </div>
-  );
+  return <div aria-hidden="true" className="m-tear pointer-events-none absolute inset-x-6 top-0 border-t border-dashed" />;
 }
 
 function Avatar({ name, photoUrl, muted }: { name: string; photoUrl: string | null; muted: boolean }) {

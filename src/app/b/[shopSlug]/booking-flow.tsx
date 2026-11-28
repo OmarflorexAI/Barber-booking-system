@@ -475,7 +475,7 @@ export function BookingFlow({
               {barberOpen && <ChangeButton t={t} label={tb.changeBarber} open controls="bk-barber-list" onClick={() => setBarberOpen(false)} />}
             </div>
             {barberOpen ? (
-              <ul id="bk-barber-list" aria-label={tb.chooseBarber} className="c-in -mx-4 -mb-4 divide-y divide-line overflow-hidden border-t border-line [--sep:5rem]">
+              <ul id="bk-barber-list" aria-label={tb.chooseBarber} className="c-in c-card-list -mx-4 -mb-4 divide-y divide-line overflow-hidden border-t border-line [--sep:5rem]">
                 <li>
                   <button type="button" aria-pressed={barberId === "any"} onClick={() => pickBarber("any")} className={`${rowClass} min-h-[4.5rem]!`}>
                     <span className="flex min-w-0 items-center gap-3.5">
@@ -564,7 +564,7 @@ export function BookingFlow({
               {service && haircutOpen && <ChangeButton t={t} label={tb.changeHaircut} open controls="bk-haircut-list" onClick={() => setHaircutOpen(false)} />}
             </div>
             {haircutOpen || !service ? (
-              <ul id="bk-haircut-list" aria-label={tb.chooseHaircut} className="c-in -mx-4 -mb-4 divide-y divide-line overflow-hidden border-t border-line">
+              <ul id="bk-haircut-list" aria-label={tb.chooseHaircut} className="c-in c-card-list -mx-4 -mb-4 divide-y divide-line overflow-hidden border-t border-line">
                 {listedServices.map((s) => (
                   <li key={s.id}>
                     <button type="button" aria-pressed={serviceId === s.id} onClick={() => pickService(s.id)} className={`${rowClass} min-h-16!`}>

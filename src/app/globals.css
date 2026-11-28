@@ -364,15 +364,7 @@ body:has(.landing) {
 }
 
 /*
- * Wide panels (ui.tsx WidePanel): the background layer is clipped to the 1152px column
- * with 16px corners. This is also the final look without scroll-driven animations.
- */
-.landing-widen {
-  clip-path: inset(0 max(var(--pad), calc(50% - 576px + var(--pad))) round 16px);
-}
-/*
  * Scroll motion (the template's effects, rebuilt in CSS on scroll timelines, no JS):
- * - wide panels open to the full window
  * - blocks marked data-reveal fade up as they come into view
  * Only where the browser supports scroll timelines and the visitor allows motion.
  * Everywhere else (and with JS off) every element simply sits in its final state.
@@ -380,12 +372,6 @@ body:has(.landing) {
  */
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
-    .landing-widen {
-      animation: landing-widen linear both;
-      animation-timeline: view();
-      animation-range: cover 10vh cover 70vh;
-    }
-
     .landing [data-fade-bg] > img {
       animation: landing-photo linear both;
       animation-timeline: view();
@@ -412,11 +398,6 @@ body:has(.landing) {
       animation-timeline: --month-rail;
       animation-range: cover var(--rail-at) cover calc(100% - 100vh + var(--rail-at));
     }
-  }
-}
-@keyframes landing-widen {
-  to {
-    clip-path: inset(0 0 round 0);
   }
 }
 @keyframes landing-photo {
@@ -1882,102 +1863,6 @@ body:has(.landing) {
   }
 }
 
-/*
- * The pricing cards' arrow button (`ArrowButton`): a label, then an arrow whose shaft shows
- * and whose chevron slides right on hover or focus. Only opacity and transform move.
- * `primary` is the light button that leads; `quiet` is a raised panel with a hairline.
- */
-.arrow-btn {
-  --ab-bg: var(--l-fg);
-  --ab-hover: oklch(85% 0 0);
-  --ab-fg: var(--l-bg);
-  display: inline-flex;
-  min-height: 48px;
-  align-items: center;
-  justify-content: center;
-  gap: 0.6em;
-  padding: 1em 1.8em;
-  border: 1px solid transparent;
-  border-radius: 20px;
-  background: var(--ab-bg);
-  color: var(--ab-fg);
-  font-size: 0.875rem;
-  font-weight: 700;
-  line-height: 1;
-  white-space: nowrap;
-  transition: background-color 0.2s ease;
-}
-.arrow-btn[data-tone="quiet"] {
-  --ab-bg: var(--l-raised);
-  --ab-hover: oklch(25% 0 0);
-  --ab-fg: #fff;
-  border-color: rgb(255 255 255 / 0.14);
-}
-.arrow-btn:hover,
-.arrow-btn:focus-visible {
-  background: var(--ab-hover);
-}
-.arrow-btn__arrow {
-  position: relative;
-  display: inline-block;
-  width: 10px;
-  height: 2px;
-  flex: none;
-}
-/*
- * The shaft: always the text color, hidden at rest by scaleX(0). It grows from its right end
- * while moving with the chevron (same distance, duration and easing), so its end stays inside
- * the chevron's stroke on every frame and the two read as one arrow, never a bar beside a chevron.
- */
-.arrow-btn__arrow::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: currentColor;
-  transform-origin: right center;
-  transform: translateX(-3px) scaleX(0);
-}
-/* The chevron: a bordered square turned 45deg, 3px left of the tip at rest. */
-.arrow-btn__arrow::before {
-  content: "";
-  position: absolute;
-  top: -3px;
-  right: 0;
-  padding: 3px;
-  border: solid currentColor;
-  border-width: 0 2px 2px 0;
-  transform: translateX(-3px) rotate(-45deg);
-}
-/* Kept on their own layers so the end of the move doesn't re-rasterize and blur. */
-.arrow-btn__arrow::after,
-.arrow-btn__arrow::before {
-  will-change: transform;
-  transition: transform 0.2s cubic-bezier(0.25, 0.1, 0.25, 1);
-}
-.arrow-btn:hover .arrow-btn__arrow::after,
-.arrow-btn:focus-visible .arrow-btn__arrow::after {
-  transform: translateX(0) scaleX(1);
-}
-.arrow-btn:hover .arrow-btn__arrow::before,
-.arrow-btn:focus-visible .arrow-btn__arrow::before {
-  transform: translateX(0) rotate(-45deg);
-}
-/* Reduced motion: no slide. The shaft appears at once behind the resting chevron. */
-@media (prefers-reduced-motion: reduce) {
-  .arrow-btn__arrow::after,
-  .arrow-btn__arrow::before {
-    transition: none;
-  }
-  .arrow-btn:hover .arrow-btn__arrow::after,
-  .arrow-btn:focus-visible .arrow-btn__arrow::after {
-    transform: translateX(-3px) scaleX(0.7);
-  }
-  .arrow-btn:hover .arrow-btn__arrow::before,
-  .arrow-btn:focus-visible .arrow-btn__arrow::before {
-    transform: translateX(-3px) rotate(-45deg);
-  }
-}
-
 /* ══ Client pages (premium) ═══════════════════════════════════════════════════════════════
  * /b/<shopSlug> and /m/<token>: the frame is src/components/client-shell.tsx, the Shop's
  * front is src/app/b/[shopSlug]/shop-header.tsx. RECIPE for every Client screen:
@@ -2016,7 +1901,7 @@ body:has(.landing) {
  * - Motion: .c-in rises 12px + fades once on load (stagger with style="--i: n", 60ms);
  *   .c-in-photo settles from 1.04 scale. Hover: .lift (cards rise 2px), .c-link (underline
  *   draws). Only transform/opacity animate; reduced motion shows the final state.
- * - Ticket (/m): .m-ticket adds a deeper key shadow; .m-notch bites are inset-shadowed.
+ * - Ticket (/m): .m-ticket is a drop-shadow wrapper; the bites are masked out of its two halves.
  * - Red: only the booked check (and /m's confirmed check). Errors use <Notice>.
  */
 .client-page,
@@ -2882,6 +2767,20 @@ body:has(.landing) {
 .c-row[aria-checked="true"] {
   background: var(--raised);
 }
+/* A selected line (row button + its trailing chip in one <li>): the fill spans the whole line,
+   clipped to the list's own radius (.c-card-list), the button itself stays clear. */
+.client-page li:has(> .c-row:is(.c-selected, [aria-pressed="true"], [aria-checked="true"])) {
+  background: var(--raised);
+}
+.client-page li:has(> .c-row) > .c-row:is(.c-selected, [aria-pressed="true"], [aria-checked="true"]) {
+  background: transparent;
+}
+/* A list that runs edge to edge inside a card: its last row follows the card's rounded
+   bottom (card radius minus the 1px rim), so no fill ever pokes out at the corners. */
+.c-card-list {
+  overflow: clip;
+  border-radius: 0 0 calc(1.25rem - 1px) calc(1.25rem - 1px);
+}
 .c-chip[aria-pressed="true"],
 .c-chip[aria-checked="true"] {
   background: var(--ink);
@@ -3000,11 +2899,12 @@ body:has(.landing) {
   .c-row:hover:not(:disabled, .c-selected, [aria-pressed="true"], [aria-checked="true"]) {
     background: color-mix(in oklch, var(--raised) 70%, var(--surface));
   }
-  /* A Barber row is the row button plus its Profile chip: tint the whole line. */
-  .client-page .c-card > li:has(> .c-row:hover:not(:disabled)) {
+  /* A Barber row is the row button plus its Profile chip, both inside one <li>: the <li>
+     carries the tint (hover anywhere on the line, chip included) and the button stays clear. */
+  .client-page li:has(> .c-row:not(:disabled, .c-selected, [aria-pressed="true"], [aria-checked="true"])):hover {
     background: color-mix(in oklch, var(--raised) 70%, var(--surface));
   }
-  .client-page .c-card > li > .c-row:hover {
+  .client-page li:has(> .c-row:not(:disabled)) > .c-row:hover {
     background: transparent;
   }
   .c-chip:hover:not(:disabled, [aria-pressed="true"], [aria-checked="true"]) {
@@ -3107,7 +3007,7 @@ body:has(.landing) {
   }
   .c-row,
   .c-chip,
-  .client-page .c-card > li {
+  .client-page li:has(> .c-row) {
     transition:
       background-color var(--dur-fast) var(--ease-out),
       border-color var(--dur-fast) var(--ease-out),
@@ -3136,25 +3036,33 @@ body:has(.landing) {
   }
 }
 
-/* /m/<token>: the ticket's tear-line notches (paper showing through), the cancel sheet's
+/* /m/<token>: the ticket's tear-line notches (cut out with masks), the cancel sheet's
    top-lit rim, and the sticky dock under the time picker (paper fading in above it). */
 .m-ticket {
-  box-shadow:
-    inset 0 1px 0 var(--c-glint),
-    var(--c-depth),
-    0 36px 64px -32px oklch(0% 0 0 / 0.22);
+  /* drop-shadow follows the masked shape, so the bites keep a clean edge and the lift. */
+  filter: drop-shadow(0 1px 1px oklch(0% 0 0 / 0.06)) drop-shadow(0 8px 14px oklch(0% 0 0 / 0.08)) drop-shadow(0 24px 28px oklch(0% 0 0 / 0.1));
 }
-/* The bites are pressed in: an inner shadow along the card's edge (left bite, right bite). */
-.m-notch {
-  background: var(--paper);
-  box-shadow:
-    inset 0 0 0 1px var(--c-rim),
-    inset -2px 1px 3px oklch(0% 0 0 / 0.08);
+.m-ticket-top,
+.m-ticket-bottom {
+  background: var(--surface);
+  border: 1px solid var(--c-rim);
+  overflow: clip;
 }
-.m-notch:last-child {
-  box-shadow:
-    inset 0 0 0 1px var(--c-rim),
-    inset 2px 1px 3px oklch(0% 0 0 / 0.08);
+.m-ticket-top {
+  border-bottom: 0;
+  border-top-color: var(--c-rim-top);
+  border-radius: 1.25rem 1.25rem 0 0;
+  box-shadow: inset 0 1px 0 var(--c-glint);
+  -webkit-mask: radial-gradient(circle 10px at 0 100%, #0000 9.5px, #000 10.5px) left / 50.5% 100% no-repeat, radial-gradient(circle 10px at 100% 100%, #0000 9.5px, #000 10.5px) right / 50.5% 100% no-repeat;
+  mask: radial-gradient(circle 10px at 0 100%, #0000 9.5px, #000 10.5px) left / 50.5% 100% no-repeat, radial-gradient(circle 10px at 100% 100%, #0000 9.5px, #000 10.5px) right / 50.5% 100% no-repeat;
+}
+.m-ticket-bottom {
+  position: relative;
+  display: block;
+  border-top: 0;
+  border-radius: 0 0 1.25rem 1.25rem;
+  -webkit-mask: radial-gradient(circle 10px at 0 0, #0000 9.5px, #000 10.5px) left / 50.5% 100% no-repeat, radial-gradient(circle 10px at 100% 0, #0000 9.5px, #000 10.5px) right / 50.5% 100% no-repeat;
+  mask: radial-gradient(circle 10px at 0 0, #0000 9.5px, #000 10.5px) left / 50.5% 100% no-repeat, radial-gradient(circle 10px at 100% 0, #0000 9.5px, #000 10.5px) right / 50.5% 100% no-repeat;
 }
 /* The tear line: in light a firmer dash so it reads on white (dark keeps --line). */
 .m-tear {
@@ -3165,7 +3073,11 @@ body:has(.landing) {
   box-shadow: inset 0 1px 0 var(--c-glint);
 }
 .m-dock {
-  background: linear-gradient(to bottom, transparent, var(--paper) 1rem);
+  background: linear-gradient(to bottom, transparent, color-mix(in oklch, var(--paper) 88%, transparent) 0.75rem);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 0.75rem);
+  mask-image: linear-gradient(to bottom, transparent, #000 0.75rem);
 }
 
 /* ── /b booking flow (booking-flow.tsx) ──────────────────────────────────────────────────
@@ -3202,9 +3114,17 @@ body:has(.landing) {
 .c-dock.c-dock-bare::before {
   content: "";
   position: absolute;
-  inset: -1.5rem -1rem calc(-1 * max(0.75rem, env(safe-area-inset-bottom)));
+  inset: -1.5rem -2rem calc(-1 * max(0.75rem, env(safe-area-inset-bottom)));
   z-index: -1;
-  background: linear-gradient(to bottom, transparent, var(--paper) 1.5rem);
+  /* A soft veil, not a solid slab: the page ground has its own light, so a flat --paper band
+     showed up as a hard-edged rectangle on desktop. It fades out at the top and both sides. */
+  background: color-mix(in oklch, var(--paper) 78%, transparent);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 1.5rem), linear-gradient(to right, transparent, #000 2rem, #000 calc(100% - 2rem), transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 1.5rem), linear-gradient(to right, transparent, #000 2rem, #000 calc(100% - 2rem), transparent);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
   pointer-events: none;
 }
 .c-field {
