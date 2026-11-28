@@ -1,0 +1,11 @@
+# Keep `vercel deploy` uploads to what the build needs.
+# Design review shots, local tools and docs are large and never used by the app.
+.impeccable
+.claude
+.stripe
+tools
+docs
+tests
+test-results
+playwright-report
+.env*.local
