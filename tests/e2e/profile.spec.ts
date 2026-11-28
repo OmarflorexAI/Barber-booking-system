@@ -7,12 +7,12 @@ import postgres from "postgres";
 config({ path: ".env.local", quiet: true });
 
 /**
- * The Shop tab (/app/shop), on a phone: the Owner reaches it from the tab bar, sees the Shop
- * (name, address, booking link), the Barbers with their Services and prices and gallery
- * thumbnails, and the Services with length and price (a range across Barbers, a live special);
- * adds "Luis", opens his profile (the Shop tab stays marked) and comes back, then deletes him
- * behind the gray confirm. Settings no longer lists the pages that moved. Builds a throwaway
- * Shop with one Owner (also its Barber) and deletes both afterwards.
+ * The Profile tab (/app/profile), on a phone: the Owner reaches it from the five-tab bar, sees the
+ * Shop (name, address, booking link) and the grouped list of Shop pages, opens Barbers (their
+ * Services and prices, gallery thumbnails), adds "Luis", opens his profile (the Profile tab stays
+ * marked) and comes back, then deletes him behind the gray confirm. The old /app/shop,
+ * /app/settings and /app/me URLs forward here. Builds a throwaway Shop with one Owner (also its
+ * Barber) and deletes both afterwards.
  */
 const sql = postgres(process.env.DATABASE_URL!, { prepare: false, max: 1, onnotice: () => {} });
 const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
@@ -81,24 +81,41 @@ async function noSideways(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 }
 
-test("the Owner manages the Shop from its tab: add, open and delete a Barber", async ({ page }) => {
+test("the Owner manages the Shop from Profile: add, open and delete a Barber", async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 360, height: 740 });
   await signIn(page);
 
-  // The tab bar's third tab opens the Shop and marks itself.
-  await tabs(page).filter({ hasText: "Shop" }).click();
-  await expect(page).toHaveURL(/\/app\/shop$/);
-  await expect(page.getByRole("heading", { name: "Shop", level: 1 })).toBeVisible();
-  await expect(tabs(page).filter({ hasText: "Shop" })).toHaveAttribute("aria-current", "page");
+  // The tab bar's fifth tab opens Profile and marks itself.
+  await expect(tabs(page)).toHaveText(["Home", "Bookings", "Clients", "Services", "Profile"]);
+  await tabs(page).filter({ hasText: "Profile" }).click();
+  await expect(page).toHaveURL(/\/app\/profile$/);
+  await expect(page.getByRole("heading", { name: "Profile", level: 1 })).toBeVisible();
+  await expect(tabs(page).filter({ hasText: "Profile" })).toHaveAttribute("aria-current", "page");
 
-  // The Shop itself.
+  // The Shop itself, and the grouped list.
   await expect(page.getByRole("heading", { name: "E2E Shop Tab", level: 2 })).toBeVisible();
   await expect(page.getByText("12 Test Ave, Bronx, NY")).toBeVisible();
   await expect(page.getByTestId("shop-booking-url")).toHaveText(new RegExp(`/b/${shop.slug}$`));
-  await expect(page.getByRole("link", { name: "Edit Shop profile" })).toHaveAttribute("href", "/app/settings/shop");
+  await expect(page.getByRole("link", { name: /^Shop profile/ })).toHaveAttribute("href", "/app/settings/shop");
+  for (const [name, href] of [
+    [/^Barbers/, "/app/settings/barbers"],
+    [/^Hours & closed days/, "/app/settings/hours"],
+    [/^Booking rules/, "/app/settings/rules"],
+    [/^QR code & link/, "/app/settings/link"],
+    [/^Language/, "/app/settings/language"],
+    [/^Export data/, "/app/settings/export"],
+  ] as const) {
+    await expect(page.getByRole("link", { name })).toHaveAttribute("href", href);
+  }
+  await expect(page.getByTestId("plan-name")).toHaveText("Free plan");
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await noSideways(page);
 
   // Barbers: their Services and prices, and gallery thumbnails (three, then "+1").
+  await page.getByRole("link", { name: /^Barbers/ }).click();
+  await expect(page).toHaveURL(/\/app\/settings\/barbers$/);
+  await expect(tabs(page).filter({ hasText: "Profile" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByTestId("barber-count")).toContainText("2 of 6");
   await expect(barberRow(page, "Carlos Owner")).toContainText("Haircut $30 · Beard trim $10");
   await expect(barberRow(page, "Carlos Owner").getByText("You", { exact: true })).toBeVisible();
@@ -106,14 +123,6 @@ test("the Owner manages the Shop from its tab: add, open and delete a Barber", a
   await expect(barberRow(page, "Dre")).toContainText("Haircut $35");
   await expect(barberRow(page, "Dre").getByTestId("barber-thumbs").locator("img")).toHaveCount(3);
   await expect(barberRow(page, "Dre").getByTestId("barber-thumbs")).toContainText("+1");
-
-  // Services: length and price, a range across Barbers, a live special.
-  const services = page.getByRole("list", { name: "Services and prices" }).getByRole("listitem");
-  await expect(services).toHaveCount(2);
-  await expect(services.filter({ hasText: "Haircut" })).toContainText("30 min");
-  await expect(services.filter({ hasText: "Haircut" })).toContainText("$30–$35");
-  await expect(services.filter({ hasText: "Beard trim" })).toContainText("$15");
-  await expect(services.filter({ hasText: "Beard trim" })).toContainText("Special $10");
   await noSideways(page);
 
   // Add Luis.
@@ -127,14 +136,13 @@ test("the Owner manages the Shop from its tab: add, open and delete a Barber", a
   await expect(page.getByTestId("barber-count")).toContainText("3 of 6");
   const [luis] = await sql<{ id: string }[]>`select id from public.barbers where shop_id = ${shop.id} and display_name = 'Luis'`;
 
-  // His profile opens; the Shop tab stays marked, and the way back leads to the Shop.
+  // His profile opens; the Profile tab stays marked, and the way back leads to Barbers, then Profile.
   await barberRow(page, "Luis").getByRole("link", { name: /Luis/ }).click();
   await expect(page).toHaveURL(new RegExp(`/app/settings/barbers/${luis.id}$`));
   await expect(page.getByRole("heading", { name: "Luis", level: 1 })).toBeVisible();
-  await expect(tabs(page).filter({ hasText: "Shop" })).toHaveAttribute("aria-current", "page");
-  await expect(tabs(page).filter({ hasText: "Settings" })).not.toHaveAttribute("aria-current", "page");
-  await page.getByRole("link", { name: "Shop", exact: true }).first().click();
-  await expect(page).toHaveURL(/\/app\/shop$/);
+  await expect(tabs(page).filter({ hasText: "Profile" })).toHaveAttribute("aria-current", "page");
+  await page.getByRole("link", { name: "Barbers", exact: true }).first().click();
+  await expect(page).toHaveURL(/\/app\/settings\/barbers$/);
 
   // Delete Luis behind the confirm; its buttons are gray, never red.
   await barberRow(page, "Luis").getByRole("button", { name: "Delete Luis" }).click();
@@ -149,24 +157,53 @@ test("the Owner manages the Shop from its tab: add, open and delete a Barber", a
   await expect(barberRow(page, "Luis")).toHaveCount(0);
   await expect(page.getByTestId("barber-count")).toContainText("2 of 6");
   expect(await sql`select 1 from public.barbers where id = ${luis.id}`).toHaveLength(0);
+
+  // The back link on the Barbers page leads to Profile.
+  await page.getByRole("link", { name: "Profile", exact: true }).first().click();
+  await expect(page).toHaveURL(/\/app\/profile$/);
 });
 
-test("Settings no longer lists the pages that moved, and the old Barbers page lands on the Shop", async ({ page }) => {
+test("old URLs forward to the new tabs and keep their query string", async ({ page }) => {
   await signIn(page);
   await page.goto("/app/settings");
-  await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
-  for (const name of [/Shop profile/, /Services & prices/, /^Barbers/]) await expect(page.getByRole("link", { name })).toHaveCount(0);
-  await page.goto("/app/settings/barbers");
-  await expect(page).toHaveURL(/\/app\/shop$/);
+  await expect(page).toHaveURL(/\/app\/profile$/);
+  await page.goto("/app/shop?x=1");
+  await expect(page).toHaveURL(/\/app\/profile\?x=1$/);
+  await page.goto("/app/me");
+  await expect(page).toHaveURL(/\/app\/profile$/);
+  await page.goto("/app/settings/services");
+  await expect(page).toHaveURL(/\/app\/services$/);
+  await page.goto("/app/settings/blocklist");
+  await expect(page).toHaveURL(/\/app\/clients$/);
+  await page.goto("/app");
+  await expect(page).toHaveURL(/\/app\/day$/);
 });
 
-test("in Spanish the tab is “Barbería”, on the desktop sidebar too", async ({ page, context }) => {
+test("in Spanish the five tabs are named, on the desktop sidebar too", async ({ page, context }) => {
   await context.addCookies([{ name: "lang", value: "es", url: "http://localhost:3000" }]);
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
-  await expect(tabs(page, "Principal")).toHaveText(["Hoy", "Resumen", "Barbería", "Ajustes"]);
-  await tabs(page, "Principal").filter({ hasText: "Barbería" }).click();
-  await expect(page.getByRole("heading", { name: "Barbería", level: 1 })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Barberos", level: 2 })).toBeVisible();
-  await expect(page.getByRole("list", { name: "Servicios y precios" }).getByRole("listitem").filter({ hasText: "Corte" })).toContainText("$30–$35");
+  await expect(tabs(page, "Principal")).toHaveText(["Inicio", "Citas", "Clientes", "Servicios", "Perfil"]);
+  await tabs(page, "Principal").filter({ hasText: "Perfil" }).click();
+  await expect(page.getByRole("heading", { name: "Perfil", level: 1 })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Barberos/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Salir" })).toBeVisible();
+});
+
+/** Review screenshots, only on request: S4_SHOTS=1 npx playwright test tests/e2e/profile.spec.ts -g screenshots */
+test("review screenshots (Profile and the tab bar)", async ({ page, context }) => {
+  test.skip(!process.env.S4_SHOTS, "screenshots only on request");
+  test.setTimeout(120_000);
+  await signIn(page);
+  for (const theme of ["light", "dark"] as const) {
+    await context.addCookies([{ name: "theme", value: theme, url: "http://localhost:3000" }]);
+    for (const [w, h] of [[360, 740], [390, 844], [1440, 900]] as const) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.goto("/app/profile");
+      await expect(page.getByRole("heading", { name: "Profile", level: 1 })).toBeVisible();
+      await page.waitForTimeout(700);
+      await page.screenshot({ path: `.impeccable/review/s4-shell-profile-${w}-${theme}.png`, fullPage: w === 1440 ? false : true });
+      if (w < 1024) await page.screenshot({ path: `.impeccable/review/s4-shell-tabbar-${w}-${theme}.png`, clip: { x: 0, y: h - 100, width: w, height: 100 } });
+    }
+  }
 });

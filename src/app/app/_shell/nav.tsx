@@ -98,7 +98,7 @@ export function TabBar({ items, label }: { items: NavItem[]; label: string }) {
                 href={item.href}
                 onNavigate={onNavigateTo(item.href)}
                 aria-current={item.key === current ? "page" : undefined}
-                className={`press flex flex-1 flex-col items-center justify-center gap-1 rounded-lg text-sm transition-colors ${focusRing} ${
+                className={`press flex flex-1 flex-col items-center justify-center gap-1 rounded-lg text-[0.8125rem] transition-colors min-[400px]:text-sm ${focusRing} ${
                   active ? "font-semibold text-ink" : "font-medium text-muted hover:text-ink"
                 }`}
               >

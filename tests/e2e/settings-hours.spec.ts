@@ -72,7 +72,7 @@ async function noSideways(page: Page) {
 
 test("the Settings row opens the page and shows each Barber's week", async ({ page }) => {
   await signIn(page, emails.owner);
-  await page.goto("/app/settings");
+  await page.goto("/app/profile");
   await page.getByRole("link", { name: /Hours & closed days/ }).click();
   await expect(page.getByRole("heading", { name: "Hours & closed days", level: 1 })).toBeVisible();
   await expect(page.getByTestId("week-summary")).toHaveText("Mon–Fri 9:00 AM–7:00 PM · Sat–Sun closed");

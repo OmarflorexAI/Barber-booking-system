@@ -107,14 +107,16 @@ export function landingPath(staff: Staff | null): string {
 export const ADMIN_PANEL_READY = false;
 
 /**
- * The tabs (phone) and sidebar items (desktop): the Owner's four, in order. `also` lists the
- * deeper pages a tab owns although they live under another tab's path: the Shop tab's
- * Barber profile, Services and Shop profile pages still sit under /app/settings.
+ * The tabs (phone) and sidebar items (desktop): the Owner's five, in order (PRD: simplified
+ * flow, "Owner app: five tabs"). `also` lists the deeper pages a tab owns although they live
+ * under another path: Home owns Reports (/app/dashboard); Clients owns the old blocklist URL;
+ * Services owns the old services URL; Profile owns the Settings sub-pages (hours, rules, Barbers…).
  */
-export type NavKey = "today" | "dashboard" | "shop" | "settings";
+export type NavKey = "today" | "bookings" | "clients" | "services" | "profile";
 export const NAV: readonly { key: NavKey; href: string; also?: readonly string[] }[] = [
-  { key: "today", href: "/app/day" },
-  { key: "dashboard", href: "/app/dashboard" },
-  { key: "shop", href: "/app/shop", also: ["/app/settings/barbers", "/app/settings/services", "/app/settings/shop"] },
-  { key: "settings", href: "/app/settings" },
+  { key: "today", href: "/app/day", also: ["/app/dashboard"] },
+  { key: "bookings", href: "/app/bookings" },
+  { key: "clients", href: "/app/clients", also: ["/app/settings/blocklist"] },
+  { key: "services", href: "/app/services", also: ["/app/settings/services"] },
+  { key: "profile", href: "/app/profile", also: ["/app/settings", "/app/shop"] },
 ];

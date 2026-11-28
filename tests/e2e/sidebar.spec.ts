@@ -10,8 +10,8 @@ config({ path: ".env.local", quiet: true });
  * The staff app's collapsible sidebar (≥ 1024px): the button and the `[` shortcut collapse
  * it to an icon rail, the choice survives a reload with no flash (the state is on <html>
  * before the page's scripts run), and the hidden labels still name the links for screen
- * readers. The Owner's four items (Today · Dashboard · Shop · Settings) are all there is, even for
- * an Owner who cuts hair, and the retired /app/me lands on Settings. Builds a throwaway Shop
+ * readers. The Owner's five items (Home · Bookings · Clients · Services · Profile) are all there is, even for
+ * an Owner who cuts hair, and the retired /app/me lands on Profile. Builds a throwaway Shop
  * with one Owner (who is also its Barber) and deletes both afterwards.
  */
 const sql = postgres(process.env.DATABASE_URL!, { prepare: false, max: 1, onnotice: () => {} });
@@ -49,7 +49,7 @@ async function signIn(page: Page) {
   await expect(page).toHaveURL(/\/app\/day/);
 }
 
-const OWNER_TABS = ["Today", "Dashboard", "Shop", "Settings"];
+const OWNER_TABS = ["Home", "Bookings", "Clients", "Services", "Profile"];
 
 const contentLeft = (page: Page) => page.locator(".shell-content").evaluate((el) => Math.round(el.getBoundingClientRect().left));
 
@@ -83,9 +83,9 @@ test.describe("desktop", () => {
     expect((await context.cookies()).find((c) => c.name === "sidebar")?.value).toBe("collapsed");
 
     // Collapsed: the labels still name the links, and the rail shows a tooltip.
-    const dashboard = nav.getByRole("link", { name: "Dashboard" });
+    const dashboard = nav.getByRole("link", { name: "Bookings" });
     await expect(dashboard).toBeVisible();
-    await expect(dashboard).toHaveAttribute("title", "Dashboard");
+    await expect(dashboard).toHaveAttribute("title", "Bookings");
     // The rail is 72px: the sidebar's visible box ends there.
     await expect.poll(() => page.locator("#app-sidebar").evaluate((el) => getComputedStyle(el).clipPath)).toContain("184px");
 
@@ -101,7 +101,7 @@ test.describe("desktop", () => {
     await expect(page.locator("html")).toHaveAttribute("data-sidebar", "expanded");
     await expect(page.getByRole("button", { name: "Hide sidebar" })).toHaveAttribute("aria-expanded", "true");
     await expect.poll(() => contentLeft(page)).toBe(256);
-    await expect(nav.getByRole("link", { name: "Dashboard" })).not.toHaveAttribute("title", /.*/);
+    await expect(nav.getByRole("link", { name: "Bookings" })).not.toHaveAttribute("title", /.*/);
 
     await page.evaluate(() => {
       const input = document.createElement("input");
@@ -113,7 +113,7 @@ test.describe("desktop", () => {
     await expect(page.locator("#e2e-typing")).toHaveValue("[");
     await expect(page.locator("html")).toHaveAttribute("data-sidebar", "expanded");
 
-    // The language is picked on Settings now: no language button in the sidebar.
+    // The language is picked on Profile now: no language button in the sidebar.
     const aside = page.locator("#app-sidebar");
     await expect(aside.getByRole("button", { name: /Español|English/ })).toHaveCount(0);
 
@@ -162,23 +162,23 @@ test.describe("desktop", () => {
 
   test("a tapped tab looks active at once; aria-current waits for its page", async ({ page }) => {
     await signIn(page);
-    // Hold the Dashboard's page data back so the in-between moment is visible.
-    await page.route(/\/app\/dashboard/, async (route) => {
+    // Hold the Clients page data back so the in-between moment is visible.
+    await page.route(/\/app\/clients/, async (route) => {
       await new Promise((r) => setTimeout(r, 1500));
       await route.continue().catch(() => {});
     });
     const nav = page.getByRole("navigation", { name: "Main" });
-    const dashboard = nav.getByRole("link", { name: "Dashboard" });
+    const dashboard = nav.getByRole("link", { name: "Clients" });
     await dashboard.click();
     await expect(dashboard).toHaveClass(/rail-on/, { timeout: 500 });
-    await expect(nav.getByRole("link", { name: "Today" })).not.toHaveClass(/rail-on/);
-    await expect(nav.getByRole("link", { name: "Today" })).toHaveAttribute("aria-current", "page");
-    await expect(page).toHaveURL(/\/app\/dashboard/);
+    await expect(nav.getByRole("link", { name: "Home" })).not.toHaveClass(/rail-on/);
+    await expect(nav.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
+    await expect(page).toHaveURL(/\/app\/clients/);
     await expect(dashboard).toHaveAttribute("aria-current", "page");
     await expect(dashboard).toHaveClass(/rail-on/);
   });
 
-  test("the sidebar holds exactly the Owner's four items", async ({ page }) => {
+  test("the sidebar holds exactly the Owner's five items", async ({ page }) => {
     await signIn(page);
     const links = page.getByRole("navigation", { name: "Main" }).getByRole("link");
     await expect(links).toHaveText(OWNER_TABS);
@@ -190,12 +190,11 @@ test.describe("desktop", () => {
     await expect(page.getByRole("button", { name: "Ocultar menú lateral" })).toBeVisible();
   });
 
-  test("Settings → Language picks the app's language, and it sticks", async ({ page, context }) => {
+  test("Profile → Language picks the app's language, and it sticks", async ({ page, context }) => {
     await signIn(page);
-    await page.goto("/app/settings");
-    // A row in the list, after Export clients, showing the current language.
-    const rows = page.locator("main ul").first().getByRole("link");
-    await expect(rows.last()).toHaveAccessibleName(/^Language/);
+    await page.goto("/app/profile");
+    // The Language row sits in the App group, before Export data, showing the current language.
+    const rows = page.getByRole("link", { name: /^Language/ });
     await expect(page.getByTestId("row-state-language")).toHaveText("English");
     await rows.last().click();
     await expect(page).toHaveURL(/\/app\/settings\/language$/);
@@ -209,8 +208,8 @@ test.describe("desktop", () => {
     await expect(page.getByRole("radiogroup", { name: "Idioma" }).getByRole("radio", { name: "Español" })).toHaveAttribute("aria-checked", "true");
     expect((await context.cookies()).find((c) => c.name === "lang")?.value).toBe("es");
 
-    // Other pages follow it, and the Settings row says so.
-    await page.getByRole("link", { name: "Ajustes" }).first().click();
+    // Other pages follow it, and the Profile row says so.
+    await page.getByRole("link", { name: "Perfil" }).first().click();
     await expect(page.getByTestId("row-state-language")).toHaveText("Español");
     await expect(page.getByRole("button", { name: "Ocultar menú lateral" })).toBeVisible();
 
@@ -237,14 +236,14 @@ test.describe("desktop", () => {
   });
 });
 
-test("the phone tab bar holds exactly the Owner's four tabs, and /app/me lands on Settings", async ({ page, context }) => {
+test("the phone tab bar holds exactly the Owner's five tabs, and /app/me lands on Profile", async ({ page, context }) => {
   await signIn(page);
   const tabs = page.getByRole("navigation", { name: "Main" }).getByRole("link");
   await expect(tabs).toHaveText(OWNER_TABS);
-  // The Owner who cuts hair still has a column on Today.
+  // The Owner who cuts hair still has a column on Home.
   await expect(page.getByRole("heading", { name: "Today", exact: true })).toBeVisible();
 
-  // Four tabs fit a 360px phone: no sideways scroll, every tab at least 44px wide and tall.
+  // Five tabs fit a 360px phone: no sideways scroll, every tab at least 44px wide and tall.
   await page.setViewportSize({ width: 360, height: 740 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   for (const box of await tabs.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as DOMRect))) {
@@ -253,12 +252,12 @@ test("the phone tab bar holds exactly the Owner's four tabs, and /app/me lands o
   }
 
   await page.goto("/app/me");
-  await expect(page).toHaveURL(/\/app\/settings$/);
-  await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+  await expect(page).toHaveURL(/\/app\/profile$/);
+  await expect(page.getByRole("heading", { name: "Profile", level: 1 })).toBeVisible();
 
   await context.addCookies([{ name: "lang", value: "es", url: "http://localhost:3000" }]);
   await page.goto("/app/day");
-  await expect(page.getByRole("navigation", { name: "Principal" }).getByRole("link")).toHaveText(["Hoy", "Resumen", "Barbería", "Ajustes"]);
+  await expect(page.getByRole("navigation", { name: "Principal" }).getByRole("link")).toHaveText(["Inicio", "Citas", "Clientes", "Servicios", "Perfil"]);
 });
 
 test("review screenshots (phone tab bar)", async ({ page, context }) => {
@@ -266,8 +265,8 @@ test("review screenshots (phone tab bar)", async ({ page, context }) => {
   await context.addCookies([{ name: "theme", value: "light", url: "http://localhost:3000" }]);
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
-  await page.getByRole("link", { name: "Dashboard" }).click();
-  await expect(page.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
+  await page.goto("/app/profile");
+  await expect(page.getByRole("heading", { name: "Profile", level: 1 })).toBeVisible();
   await page.waitForTimeout(700);
   await page.screenshot({ path: ".impeccable/review/p1/tabbar-390-light.png" });
 });

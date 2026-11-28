@@ -53,13 +53,13 @@ async function signIn(page: Page, email: string) {
 
 test("the Owner opens the booking link page and sees the URL and QR code", async ({ page }) => {
   await signIn(page, emails.owner);
-  await page.goto("/app/settings");
+  await page.goto("/app/profile");
   // Built pages link; the rest are plain rows.
-  await expect(page.getByRole("link", { name: /Booking link & QR code/ })).toBeVisible();
-  await expect(page.getByRole("link", { name: /Export clients/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /QR code & link/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Export data/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /Hours & closed days/ })).toHaveAttribute("href", "/app/settings/hours");
 
-  await page.getByRole("link", { name: /Booking link & QR code/ }).click();
+  await page.getByRole("link", { name: /QR code & link/ }).click();
   await expect(page.getByRole("heading", { name: "Booking link & QR code" })).toBeVisible();
   await expect(page.getByTestId("booking-url")).toHaveText(new RegExp(`^https?://[^/]+/b/${shop.slug}$`));
   const qr = page.getByRole("img", { name: "QR code for your booking link" }).first();

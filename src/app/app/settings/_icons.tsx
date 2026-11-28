@@ -2,7 +2,7 @@
  * Settings row icons: 24px line drawings in the shell's one 1.5px round-capped stroke
  * (DESIGN.md → "Shape, icons and motion in the app").
  */
-export type SettingsKey = "services" | "hours" | "barbers" | "rules" | "blocklist" | "payments" | "link" | "export" | "language";
+export type SettingsKey = "shop" | "services" | "hours" | "barbers" | "rules" | "blocklist" | "payments" | "link" | "export" | "language";
 
 const base = {
   viewBox: "0 0 24 24",
@@ -16,6 +16,14 @@ const base = {
 };
 
 const paths: Record<SettingsKey, React.ReactNode> = {
+  // A storefront.
+  shop: (
+    <>
+      <path d="M5.5 12v7.5h13V12" />
+      <path d="M4 9.5 5.5 4.5h13L20 9.5a2.67 2.67 0 0 1-5.33 0 2.67 2.67 0 0 1-5.34 0A2.67 2.67 0 0 1 4 9.5Z" />
+      <path d="M10 19.5v-4.5h4v4.5" />
+    </>
+  ),
   // A price tag.
   services: (
     <>

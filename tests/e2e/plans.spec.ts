@@ -74,30 +74,31 @@ async function axe(page: Page, rules?: string[]) {
   }, rules ?? null);
 }
 
-test("a Free Shop: no online payment on /b, Pro tags and the upgrade sheet in Settings", async ({ page, context }) => {
+test("a Free Shop: no online payment on /b, Pro tags and the upgrade sheet in Profile", async ({ page, context }) => {
   test.setTimeout(120_000);
   await toDetails(page);
   await expect(page.getByRole("button", { name: "Pay now" })).toHaveCount(0);
   await expect(confirmButton(page)).toHaveText("Confirm my booking");
 
   await signIn(page);
-  await page.goto("/app/settings");
+  await page.goto("/app/profile");
   await expect(page.getByTestId("plan-name")).toHaveText("Free plan");
   const tags = page.getByTestId("pro-tag");
+  // Payments, Texts to Clients and the Plan row itself.
   await expect(tags).toHaveCount(3);
-  for (const name of [/Online payments/, /Texts to Clients/, /Telegram alerts/]) {
+  for (const name of [/^Payments/, /^Texts to Clients/, /^Free plan/]) {
     await expect(page.getByRole("button", { name })).toBeVisible();
     await expect(page.getByRole("link", { name })).toHaveCount(0);
   }
 
-  const row = page.getByRole("button", { name: /Online payments/ });
+  const row = page.getByRole("button", { name: /^Payments/ });
   await row.click();
   const sheet = page.getByRole("dialog", { name: "Ask us to upgrade" });
   await expect(sheet).toBeVisible();
   await expect(sheet.getByText("Pro is $50 a month.")).toBeVisible();
   await expect(sheet.getByText("Online card payments")).toBeVisible();
   await expect(sheet.getByText("Texts to Clients")).toBeVisible();
-  await expect(sheet.getByText("Telegram alerts for Barbers")).toBeVisible();
+  await expect(sheet.getByText("Text alerts for Barbers")).toBeVisible();
   await expect(sheet.getByRole("link", { name: "Talk to us" })).toHaveAttribute("href", "/login?mode=signup");
   expect(await axe(page)).toEqual([]);
   await page.keyboard.press("Escape");
@@ -112,7 +113,7 @@ test("a Free Shop: no online payment on /b, Pro tags and the upgrade sheet in Se
   await context.addCookies([{ name: "lang", value: "es", url: "http://localhost:3000" }]);
   await page.reload();
   await expect(page.getByTestId("plan-name")).toHaveText("Plan gratis");
-  await page.getByRole("button", { name: /Avisos por Telegram/ }).click();
+  await page.getByRole("button", { name: /^Mensajes a clientes/ }).click();
   const es = page.getByRole("dialog", { name: "Pídenos el plan Pro" });
   await expect(es.getByText("Pro cuesta $50 al mes.")).toBeVisible();
   await expect(es.getByRole("link", { name: "Habla con nosotros" })).toHaveAttribute("href", "/login?mode=signup");
@@ -126,7 +127,7 @@ test("a Free Shop: no online payment on /b, Pro tags and the upgrade sheet in Se
   expect(await axe(page, ["label-content-name-mismatch"])).toEqual([]);
 });
 
-test("switched to Pro: Settings shows the Pro plan with no tags, and /b offers card payment", async ({ page }) => {
+test("switched to Pro: Profile shows the Pro plan with no tags, and /b offers card payment", async ({ page }) => {
   test.setTimeout(120_000);
   await sql`update public.shops set plan = 'pro', payments_enabled = true, payment_account_id = 'acct_e2e_plans' where id = ${shop.id}`;
 
@@ -135,12 +136,11 @@ test("switched to Pro: Settings shows the Pro plan with no tags, and /b offers c
   await expect(confirmButton(page)).toHaveText("Pay at the shop");
 
   await signIn(page);
-  await page.goto("/app/settings");
+  await page.goto("/app/profile");
   await expect(page.getByTestId("plan-name")).toHaveText("Pro plan");
   await expect(page.getByTestId("pro-tag")).toHaveCount(0);
   // Texts work on Pro, so the row shows their state (this test Shop has them off), not "Soon".
   await expect(page.getByTestId("row-state-texts")).toHaveText("Off");
-  await expect(page.getByTestId("row-state-telegram")).toHaveText("Soon");
-  await expect(page.getByRole("button", { name: /Online payments/ })).toHaveCount(0);
-  await expect(page.getByText("Online payments")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Payments/ })).toHaveCount(0);
+  await expect(page.getByText("Payments", { exact: true })).toBeVisible();
 });

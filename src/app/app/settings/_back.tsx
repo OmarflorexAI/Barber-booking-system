@@ -3,12 +3,12 @@ import { focusRing } from "./_owner";
 
 /** "‹ Settings": the way back from a Settings page, a 44px tap target. */
 export function BackToSettings({ label }: { label: string }) {
-  return <BackLink href="/app/settings" label={label} />;
+  return <BackLink href="/app/profile" label={label} />;
 }
 
 /** "‹ Shop": the way back from the pages the Shop tab opens (Shop profile, Services). */
 export function BackToShop({ label }: { label: string }) {
-  return <BackLink href="/app/shop" label={label} />;
+  return <BackLink href="/app/profile" label={label} />;
 }
 
 function BackLink({ href, label }: { href: string; label: string }) {

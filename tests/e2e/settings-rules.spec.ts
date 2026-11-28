@@ -7,8 +7,8 @@ import postgres from "postgres";
 config({ path: ".env.local", quiet: true });
 
 /**
- * Owner Settings → Booking rules and Blocklist on a phone: saving a cutoff over 2 hours shows
- * the reminder warning, and blocking then unblocking a number. Builds a
+ * Owner Profile → Booking rules on a phone: saving a cutoff over 2 hours shows the reminder
+ * warning. (The Blocklist moved to the Clients tab: see clients.spec.ts.) Builds a
  * throwaway Shop (random slug) with the Owner's magic-link sign-in and deletes it afterwards.
  */
 const sql = postgres(process.env.DATABASE_URL!, { prepare: false, max: 1, onnotice: () => {} });
@@ -57,7 +57,7 @@ async function noSideways(page: Page) {
 
 test("the Owner saves a cutoff over 2 hours and sees the reminder warning", async ({ page }) => {
   await signIn(page, emails.owner);
-  await page.goto("/app/settings");
+  await page.goto("/app/profile");
   await page.getByRole("link", { name: /Booking rules/ }).click();
   await expect(page.getByRole("heading", { name: "Booking rules" })).toBeVisible();
 
@@ -78,34 +78,4 @@ test("the Owner saves a cutoff over 2 hours and sees the reminder warning", asyn
   await page.reload();
   await expect(page.getByTestId("cutoff-current")).toHaveText("Now: 2 h before");
   await noSideways(page);
-});
-
-test("the Owner blocks then unblocks a phone number", async ({ page }) => {
-  await signIn(page, emails.owner);
-  await page.goto("/app/settings");
-  await page.getByRole("link", { name: /Blocklist/ }).click();
-  await expect(page.getByRole("heading", { name: "Blocklist" })).toBeVisible();
-  await expect(page.getByText(/^No blocked numbers\./)).toBeVisible();
-
-  const input = page.getByLabel("Block a phone number");
-  await expect(input).toHaveAttribute("inputmode", "tel");
-  await input.fill("555-12");
-  await page.getByRole("button", { name: "Block number" }).click();
-  await expect(page.locator("#block-phone-error")).toContainText("doesn't look right");
-  await expect(input).toHaveValue("555-12");
-
-  await input.fill("347 555 9011");
-  await page.getByRole("button", { name: "Block number" }).click();
-  await expect(page.getByText("(347) 555-9011")).toBeVisible();
-  await expect(input).toHaveValue("");
-  const [c] = await sql<{ blocked: boolean }[]>`select blocked from public.clients where shop_id = ${shop.id} and phone_e164 = '+13475559011'`;
-  expect(c.blocked).toBe(true);
-  await noSideways(page);
-
-  await page.getByRole("button", { name: "Unblock (347) 555-9011" }).click();
-  await expect(page.getByText("Unblock (347) 555-9011? They'll be able to book online again.")).toBeVisible();
-  await page.getByRole("button", { name: "Unblock", exact: true }).click();
-  await expect(page.getByText(/^No blocked numbers\./)).toBeVisible();
-  const [u] = await sql<{ blocked: boolean }[]>`select blocked from public.clients where shop_id = ${shop.id} and phone_e164 = '+13475559011'`;
-  expect(u.blocked).toBe(false);
 });

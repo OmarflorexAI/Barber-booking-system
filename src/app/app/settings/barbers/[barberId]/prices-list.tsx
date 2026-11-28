@@ -86,7 +86,7 @@ export function PriceList(props: { shopId: string; barberId: string; locale: Loc
     return (
       <div className="flex flex-col gap-3">
         <p className="max-w-prose">{p.empty}</p>
-        <Link href="/app/settings/services" className="btn-ghost self-start">
+        <Link href="/app/services" className="btn-ghost self-start">
           {p.emptyAction}
         </Link>
       </div>

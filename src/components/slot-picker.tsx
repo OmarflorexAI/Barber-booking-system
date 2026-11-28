@@ -109,6 +109,8 @@ export function SlotPicker(props: {
   calendar?: boolean;
   /** Shown as a chip in the card's header ("30 min"), calendar only. */
   duration?: string;
+  /** The day to open on (YYYY-MM-DD) when it is one of the bookable days; today otherwise. */
+  startDate?: string;
 }) {
   const { shopId, serviceId, barberId, timezone, locale, selected, onPick, refreshKey = 0, calendar = false } = props;
   const t = dictionaries[locale];
@@ -116,8 +118,9 @@ export function SlotPicker(props: {
     const today = todayIn(timezone);
     return Array.from({ length: 31 }, (_, i) => addDays(today, i));
   }, [timezone]);
-  const [date, setDate] = useState(days[0]);
-  const [view, setView] = useState(days[0].slice(0, 7)); // the month on show, "YYYY-MM"
+  const first = props.startDate && days.includes(props.startDate) ? props.startDate : days[0];
+  const [date, setDate] = useState(first);
+  const [view, setView] = useState(first.slice(0, 7)); // the month on show, "YYYY-MM"
   const [monthDir, setMonthDir] = useState<1 | -1>(1); // which way the month grid slides in
   // Days with a free time (the calendar's dots); null until loaded, then dots appear.
   const [openDays, setOpenDays] = useState<{ key: string; days: Set<string> } | null>(null);

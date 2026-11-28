@@ -1,6 +1,7 @@
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
 import { createBookingEngine, type BookingEngine } from "./booking-engine";
+import { createClients, type Clients } from "./clients";
 import { requireManageLinkSecret } from "./booking-engine/manage-token";
 import { getSql } from "./db";
 import { createMedia, MEDIA_BUCKET, type Media } from "./media";
@@ -12,6 +13,7 @@ import { createSignup, type Signup } from "./signup";
 let engine: BookingEngine | undefined;
 let admin: ShopAdmin | undefined;
 let reports: Reporting | undefined;
+let clientTools: Clients | undefined;
 let platform: PlatformAdmin | undefined;
 let mediaTools: Media | undefined;
 let signupTools: Signup | undefined;
@@ -32,6 +34,12 @@ export function shopAdmin(): ShopAdmin {
 export function reporting(): Reporting {
   reports ??= createReporting(getSql());
   return reports;
+}
+
+/** The Clients tab (list, search, history), bound to the same pool. */
+export function clients(): Clients {
+  clientTools ??= createClients(getSql());
+  return clientTools;
 }
 
 /** Our team's tools (B6): create, support and close Shops. */

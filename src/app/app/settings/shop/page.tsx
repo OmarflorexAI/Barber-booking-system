@@ -71,7 +71,7 @@ async function ShopProfile() {
   return (
     <div className="flex flex-col gap-10">
       <div className="flex flex-col gap-2">
-        <BackToShop label={t.shopTab.title} />
+        <BackToShop label={t.settings.back} />
         <h1 className="text-2xl font-semibold tracking-[-0.015em]">{s.title}</h1>
         <p className="max-w-prose leading-relaxed text-muted">{s.intro}</p>
       </div>

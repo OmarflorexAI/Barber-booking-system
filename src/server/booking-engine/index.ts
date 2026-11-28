@@ -620,9 +620,17 @@ export function createBookingEngine(sql: Sql, opts: { manageLinkSecret: string }
     locale?: Locale;
     /** Optional note from the Client (R14). Trimmed, control characters stripped; over 200 characters is rejected. */
     note?: string;
+    /**
+     * A staff user booking for a Client who called (Bookings → New booking). They must be allowed
+     * to book for that Barber; the Client-only gates (blocklist, unpaid limit, pay-online after
+     * no-shows) are skipped because the Shop itself is taking the Booking. Never online.
+     */
+    bookedBy?: string;
     now: Date;
   }): Promise<{ booking: BookingSummary; manageToken: string }> {
     const { shopId, serviceId, startsAt, now } = args;
+    const staff = args.bookedBy ?? null;
+    if (staff && args.paymentMethod === "online") throw invalid("Staff bookings are paid at the shop.");
     if (args.locale !== undefined && args.locale !== "en" && args.locale !== "es") throw invalid("Unknown language.");
     const note = cleanNote(args.note);
     if (note.length > NOTE_MAX) throw invalid("Please keep the note under 200 characters.");
@@ -672,7 +680,8 @@ export function createBookingEngine(sql: Sql, opts: { manageLinkSecret: string }
             on conflict (shop_id, phone_e164) do update set name = excluded.name, email = coalesce(excluded.email, public.clients.email)
             returning id, blocked, sms_opt_out, email
           `;
-          if (client.blocked) {
+          if (staff) await authorizeForBarber(tx, staff, shopId, offer.barberId);
+          if (client.blocked && !staff) {
             throw new BookingError("PHONE_BLOCKED", "This number cannot book online. Please call the shop.");
           }
           const [{ unpaid }] = await tx<{ unpaid: number }[]>`
@@ -680,10 +689,10 @@ export function createBookingEngine(sql: Sql, opts: { manageLinkSecret: string }
             where client_id = ${client.id} and kind = 'booking' and status in ('confirmed', 'pending_payment')
               and payment_status = 'unpaid' and starts_at > ${now}
           `;
-          if (unpaid >= 2) {
+          if (unpaid >= 2 && !staff) {
             throw new BookingError("UNPAID_LIMIT", "You already have 2 upcoming unpaid bookings at this shop.");
           }
-          if (!online && shop.payments_enabled) {
+          if (!online && shop.payments_enabled && !staff) {
             const since = new Date(now.getTime() - RULES.noShowWindowDays * 24 * 60 * MINUTE);
             const [{ missed }] = await tx<{ missed: number }[]>`
               select count(*)::int as missed from public.bookings
@@ -994,13 +1003,42 @@ export function createBookingEngine(sql: Sql, opts: { manageLinkSecret: string }
     }
   }
 
-  /** A Client who walked in. Blocks the time like a Booking; no grid or notice rules. */
-  async function logWalkIn(args: { userId: string; shopId: string; barberId: string; serviceId: string; startsAt?: Date; now: Date }) {
+  /**
+   * A Client who walked in. Blocks the time like a Booking; no grid or notice rules.
+   * `client` is optional: with a name and phone the Walk-in is linked to that Client's history.
+   */
+  async function logWalkIn(args: {
+    userId: string;
+    shopId: string;
+    barberId: string;
+    serviceId: string;
+    startsAt?: Date;
+    client?: { name: string; phone: string } | null;
+    now: Date;
+  }) {
     const { userId, shopId, barberId, serviceId, now } = args;
     const startsAt = new Date(Math.floor((args.startsAt ?? now).getTime() / MINUTE) * MINUTE);
+    let who: { name: string; phone: string } | null = null;
+    if (args.client) {
+      const name = args.client.name.trim().replace(/\s+/g, " ");
+      if (name.length < 1 || name.length > 80) throw invalid("Please enter the client's name.");
+      const phone = normalizePhone(args.client.phone);
+      if (!phone) throw invalid("Please enter a valid phone number.");
+      who = { name, phone };
+    }
     try {
       const row = await sql.begin(async (tx) => {
         await authorizeForBarber(tx, userId, shopId, barberId);
+        // The Client row is locked before the calendar, the same order as createBooking.
+        const clientId = who
+          ? (
+              await tx<{ id: string }[]>`
+                insert into public.clients (shop_id, name, phone_e164) values (${shopId}, ${who.name}, ${who.phone})
+                on conflict (shop_id, phone_e164) do update set name = excluded.name
+                returning id
+              `
+            )[0].id
+          : null;
         const [offer] = await tx<(OfferRow & { duration_min: number; buffer_min: number })[]>`
           select bs.price_cents, bs.duration_override_min, bs.special_price_cents, bs.special_ends_at,
                  s.duration_min, s.buffer_min
@@ -1013,9 +1051,9 @@ export function createBookingEngine(sql: Sql, opts: { manageLinkSecret: string }
         await lockBarberCalendar(tx, barberId);
         const [b] = await tx<BookingRow[]>`
           insert into public.bookings
-            (shop_id, barber_id, service_id, kind, status, starts_at, ends_at, blocked_until, price_cents, payment_method)
+            (shop_id, barber_id, service_id, client_id, kind, status, starts_at, ends_at, blocked_until, price_cents, payment_method)
           values
-            (${shopId}, ${barberId}, ${serviceId}, 'walk_in', 'arrived', ${startsAt}, ${endsAt}, ${blockedUntil},
+            (${shopId}, ${barberId}, ${serviceId}, ${clientId}, 'walk_in', 'arrived', ${startsAt}, ${endsAt}, ${blockedUntil},
              ${effectivePrice(offer, now).priceCents}, 'in_person')
           returning *
         `;

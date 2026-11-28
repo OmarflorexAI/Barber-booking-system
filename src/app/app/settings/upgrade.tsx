@@ -21,7 +21,7 @@ export function ProTag({ label }: { label: string }) {
  * A Settings row for a Pro feature on a Free Shop: tapping it opens the "Ask us to upgrade"
  * sheet instead of the feature's page. `children` is the row's icon, title and description.
  */
-export function ProRow({ locale, rowClass, children }: { locale: Locale; rowClass: string; children: React.ReactNode }) {
+export function ProRow({ locale, rowClass, fill = false, children }: { locale: Locale; rowClass: string; fill?: boolean; children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const p = dictionaries[locale].plans;
   return (
@@ -30,7 +30,7 @@ export function ProRow({ locale, rowClass, children }: { locale: Locale; rowClas
         type="button"
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
-        className={`${rowClass} w-[calc(100%+1rem)] rounded-md text-left transition-colors hover:bg-surface ${focusRing}`}
+        className={`${rowClass} ${fill ? "w-full" : "w-[calc(100%+1rem)] rounded-md"} text-left transition-colors hover:bg-surface ${focusRing}`}
       >
         {children}
         <ProTag label={p.tag} />

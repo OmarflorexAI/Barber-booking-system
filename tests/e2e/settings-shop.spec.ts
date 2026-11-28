@@ -122,8 +122,8 @@ async function storedCount(kind: "logo" | "cover") {
 test("the Owner sets the Shop's logo, cover and About, and a Spanish-reading Client sees them on /b", async ({ page, browser }) => {
   test.setTimeout(180_000);
   await signIn(page);
-  await page.goto("/app/shop");
-  await page.getByRole("link", { name: "Edit Shop profile" }).click();
+  await page.goto("/app/profile");
+  await page.getByRole("link", { name: /^Shop profile/ }).click();
   await expect(page).toHaveURL(/\/app\/settings\/shop$/);
   await expect(page.getByRole("heading", { name: "Shop profile", level: 1 })).toBeVisible();
   await expect(page.getByTestId("booking-url")).toContainText(`/b/${shop.slug}`);
@@ -174,8 +174,9 @@ test("the Owner sets the Shop's logo, cover and About, and a Spanish-reading Cli
   await client.addCookies([{ name: "lang", value: "es", url: test.info().project.use.baseURL ?? "http://localhost:3000" }]);
   const b = await client.newPage();
   await b.goto(`/b/${shop.slug}`);
-  await expect(b.locator(`img[src="${saved.logo_url}"]`)).toHaveCount(1);
-  await expect(b.locator(`img[src="${after.cover_url}"]`)).toHaveCount(1);
+  // next/image serves Storage photos through the optimizer: src is /_next/image?url=<encoded>.
+  await expect(b.locator(`img[src*="${encodeURIComponent(saved.logo_url!)}"]`)).toHaveCount(1);
+  await expect(b.locator(`img[src*="${encodeURIComponent(after.cover_url!)}"]`)).toHaveCount(1);
   await expect(b.getByText(ABOUT)).toBeVisible();
   await client.close();
 });

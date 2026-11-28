@@ -23,6 +23,14 @@ export function NavIcon({ name, filled = false, className = "h-6 w-6" }: { name:
   const fill = filled ? "currentColor" : "none";
   switch (name) {
     case "today":
+      // A house: Home.
+      return (
+        <svg {...base} className={className}>
+          <path d="M4.5 10.5 12 4l7.5 6.5V19a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1Z" fill={fill} />
+          <path d="M10 20v-5h4v5" {...(filled ? cut : {})} />
+        </svg>
+      );
+    case "bookings":
       // A calendar page.
       return (
         <svg {...base} className={className}>
@@ -32,32 +40,30 @@ export function NavIcon({ name, filled = false, className = "h-6 w-6" }: { name:
           <path d="M8 14h3" {...(filled ? cut : {})} />
         </svg>
       );
-    case "dashboard":
-      // Three bars.
+    case "clients":
+      // Two people.
       return (
         <svg {...base} className={className}>
-          <rect x="4" y="12" width="4" height="8" rx="1" fill={fill} />
-          <rect x="10" y="4" width="4" height="16" rx="1" fill={fill} />
-          <rect x="16" y="8.5" width="4" height="11.5" rx="1" fill={fill} />
+          <circle cx="9" cy="8.5" r="3.25" fill={fill} />
+          <path d="M3.5 19.5c0-3 2.5-5 5.5-5s5.5 2 5.5 5Z" fill={fill} />
+          <path d="M15.5 5.5a3 3 0 0 1 0 6M17.5 14.75c1.8.5 3 2 3 4.75" />
         </svg>
       );
-    case "shop":
-      // A storefront: a scalloped awning over the shop, with its door.
+    case "services":
+      // A price tag.
       return (
         <svg {...base} className={className}>
-          {/* Filled, the shop's top drops below the scallops so the awning stays its own shape. */}
-          <path d={filled ? "M5.5 14v5.5h13V14Z" : "M5.5 12v7.5h13V12"} fill={fill} />
-          <path d="M4 9.5 5.5 4.5h13L20 9.5a2.67 2.67 0 0 1-5.33 0 2.67 2.67 0 0 1-5.34 0A2.67 2.67 0 0 1 4 9.5Z" fill={fill} />
-          <path d="M10 19.5v-4.5h4v4.5" {...(filled ? cut : {})} />
+          <path d="M3.75 12.4V5.5a1.75 1.75 0 0 1 1.75-1.75h6.9a1.75 1.75 0 0 1 1.24.51l7.1 7.1a1.75 1.75 0 0 1 0 2.48l-6.9 6.9a1.75 1.75 0 0 1-2.48 0l-7.1-7.1a1.75 1.75 0 0 1-.51-1.24Z" fill={fill} />
+          <circle cx="8.25" cy="8.25" r="1.1" {...(filled ? { ...cut, fill: "var(--icon-cut, var(--surface))" } : {})} />
         </svg>
       );
-    case "settings":
-      // Two sliders.
+    case "profile":
+      // A person in a circle.
       return (
         <svg {...base} className={className}>
-          <path d="M4 8h2.5M11.5 8H20M4 16h8.5M17.5 16H20" />
-          <circle cx="9" cy="8" r="2.5" fill={fill} />
-          <circle cx="15" cy="16" r="2.5" fill={fill} />
+          <circle cx="12" cy="12" r="8.5" fill={fill} />
+          <circle cx="12" cy="10" r="2.75" {...(filled ? cut : {})} />
+          <path d="M6.9 17.8c1-2.2 2.9-3.3 5.1-3.3s4.1 1.1 5.1 3.3" {...(filled ? cut : {})} />
         </svg>
       );
     case "admin":
