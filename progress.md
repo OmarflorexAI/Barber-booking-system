@@ -1,6 +1,6 @@
 # Progress: Barber Master (booking system)
 
-Last updated: 2026-11-27. Simplified flow steps 1, 2, 3 (Owner Home) and 6 are done, and four pages were restyled to the user's references (committed `6cd2a2f`, `b244fe0`, `ff8b0ab`; not pushed).
+Last updated: 2026-11-27. Simplified flow steps 1, 2, 3 (Owner Home) and 6 are done; four pages follow the user's references with the premium finish, and the landing is trimmed (see "Second pass"). Not pushed.
 
 **Step 3, Owner Home: DONE 2026-11-27 (QA 9/9 PASS), on `/app/day` (step 4 renames the tabs).**
 - Data: migration `20261127090000_booking_paid_with.sql` (applied to dev) adds `bookings.paid_with` (cash/zelle/card, only when status = 'arrived'). Engine: `setAttendance(..., paidWith?)` (online-paid is always card), new `setPaidWith`, undo/cancel/removeWalkIn clear it. Actions `setAttendanceAction(id, status, paidWith?)`, `setPaidWithAction`. Pure `summarizeDay` in `src/app/app/day/summary.ts`.
@@ -15,6 +15,13 @@ Last updated: 2026-11-27. Simplified flow steps 1, 2, 3 (Owner Home) and 6 are d
 - Booking: step indicator, chosen Barber/Service cards, date + time cards, green summary card, "Add a note" row, "Confirm my booking" (the time left the button label).
 - Owner Home: blue/green/amber/red tiles, Barber chips with face + day count, one table from 1024px (Payment and Status columns; the per-Barber columns are gone), "Day summary" card.
 - e2e (one spec at a time): all pass except settings-shop, one sidebar and one dashboard test that hit the Supabase sign-in rate limit; rerun those. demo-shop now has a cover and 5 Service photos (free Unsplash License, credited in THIRD_PARTY_NOTICES.md, uploaded to `shop-media` on the dev DB; `seed.sql` unchanged, so a fresh seed has no photos); Barbers stay on initials (no stranger portraits). Open: a stray demo Barber "Lenin" exists in the dev DB but not in the seed; `next.config.ts` has no `images.remotePatterns` for Supabase Storage (images are `unoptimized`).
+
+**Second pass 2026-11-27 (user corrections, QA PASS except Lenin, fixed after).** The user said the restyle lost the premium Apple UI and added cheap glows: the references set **composition and colors only**; the iOS recipe stays everywhere (DESIGN.md "Updated by the user 2026-11-27 (twice)"). Done:
+- Premium pass on the Client home, booking and Owner Home: colored glows, halos and text-shadows removed; `.c-card` / chip / glossy-capsule finish restored. The older white highlights in the dark recipe (`--c-sel`, `--c-btn-shadow-hi`, `.c-check`) predate the restyle and were kept.
+- All six demo-shop Barbers have free Unsplash portraits (license checked on each page, credited in THIRD_PARTY_NOTICES.md; dev DB only, not in `seed.sql`).
+- `getShopCatalog` leaves out Barbers who offer no active Service (Lenin's "Book with" used to fall back to any Barber).
+- Landing (user's list): the page is now hero → demo showcase → Setup → Pricing → footer. The hero photo runs behind the floating nav, is darker, and has no buttons and no step strip. Removed: Why ("Every call stops a cut"), How it works ("From the counter to the chair", with its phone shots), FAQ and the lead form. The new `showcase.tsx` shows demo-shop's real Barbers (photo, specialties, live availability via `'use cache'` + `cacheLife("minutes")`) and haircut tiles; each links to `/b/demo-shop/book?barber=|service=` (the user reversed the "no /b/ links" rule). Nav, footer and Pricing point to Sign up (`/login?mode=signup`); so do the in-app "Talk to us" buttons (Upgrade sheet, Client nav), whose label is unchanged.
+- Open: `src/app/lead-form.tsx` and the lead server action are now unused; `CONTACT_ID`/`FORM_ID` in `_landing/ui.tsx` are unused; `scripts/landing-shots.mjs` and `public/landing/shots/` are unused; DESIGN.md lines ~125 and ~198 still describe the old landing.
 
 **Start here next session:**
 1. **Step 4** (the Bookings, Clients, Services and Profile tabs, Barber alerts by Email/Text with Telegram removed, and the note in the alert). **Then step 5** (Offers).
