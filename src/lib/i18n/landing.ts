@@ -7,7 +7,7 @@ const en = {
   staffSignIn: "Staff sign in",
   skipLink: "Skip to content",
 
-  nav: { setup: "Setup", pricing: "Pricing" },
+  nav: { setup: "Setup", time: "Your time" },
   navLabel: "Sections",
   navMenu: "Menu",
   navLogin: "Log in",
@@ -67,31 +67,47 @@ const en = {
     },
   ],
 
-  offerTitle: "Your first month is free",
-  offerBody: "Try it at your shop for a month. Then $50 a month, no contract, cancel anytime.",
-  plans: [
+  // Time given back (time.tsx): plain jobs, before and with Barber Master. No numbers.
+  timeTitle: "Get your hours back.",
+  timeBody:
+    "Think of every call you took with clippers in your hand, every text you answered after closing, every night you added up the day by hand. Barber Master takes those jobs off you, so the time goes back to the chair.",
+  timeBefore: "Today",
+  timeAfter: "With Barber Master",
+  timeRows: [
     {
-      name: "First month",
-      price: "Free",
-      items: [
-        "Setup visit at your shop",
-        "Your booking link and QR code",
-        "An alert to each barber for every booking",
-        "Your day and your weeks in one place",
-        "A short email for the owner every morning",
-      ],
+      task: "Taking bookings",
+      before: "The phone rings mid-cut. You stop, find a pen, find a time.",
+      after: "Clients book on their phone, any hour, with no app and no account. You never put the clippers down.",
     },
     {
-      name: "After your free month",
-      price: "$50 a month",
-      items: [
-        "Everything keeps working, just like month one",
-        "A real person answers, in Spanish or English",
-        "No contract, cancel anytime",
-        "Your client list stays yours if you leave",
-      ],
+      task: "Changes and cancellations",
+      before: "Back-and-forth texts to move one haircut by an hour.",
+      after: "Clients move or cancel from their own link. The time opens up by itself.",
+    },
+    {
+      task: "No-shows",
+      before: "An empty chair because someone forgot.",
+      after: "Clients get a reminder text with a link to change or cancel, so they tell you before they skip.",
+    },
+    {
+      task: "Knowing who's next",
+      before: "Checking the book between cuts, or asking the shop.",
+      after: "Each barber gets an alert by email or text for every booking.",
+    },
+    {
+      task: "Walk-ins and calls",
+      before: "A name on a scrap of paper, and a time you hope is free.",
+      after: "Add them to the day in a few taps, on the same screen as the online bookings.",
+    },
+    {
+      task: "Counting the day",
+      before: "Adding up Cash, Zelle and Card after the last cut.",
+      after: "Mark how each haircut was paid. The day's earnings add themselves up.",
     },
   ],
+  timeClose: "Same chairs, same barbers, fewer interruptions. See it in your own shop.",
+  timeCta: "Start your free month",
+  timePrice: "First month free, then $50 a month. No contract.",
 
   shopName: "Shop name",
   ownerName: "Your name",

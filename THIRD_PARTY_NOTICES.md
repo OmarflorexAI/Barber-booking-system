@@ -40,7 +40,6 @@ The landing photos in `public/landing/photos/` are from Unsplash, used under the
 | `how-trimmer.webp` | Firza Pratama | https://unsplash.com/photos/zRshOvj0K4o |
 | `how-shop.webp` | Mitchell Orr | https://unsplash.com/photos/pL6-dYFSGWI |
 | `setup-street-pole.webp` | Arnaud Padalle | https://unsplash.com/photos/MgepwCgs3Xs |
-| `pricing-shop.webp` | Drink Drippy | https://unsplash.com/photos/HuQaeOjOLeE |
 | `hero-shop.webp` | Nathon Oski | https://unsplash.com/photos/EW_rqoSdDes |
 
 The demo Shop (`demo-shop`, "Fresh Cuts Barbershop") photos are also from Unsplash under the Unsplash License. They are stored in the `shop-media` Storage bucket under the demo Shop's folder (not in the repo):

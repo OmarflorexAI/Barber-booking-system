@@ -26,7 +26,7 @@ async function Year() {
 export function Footer({ t }: SectionProps) {
   const sections = [
     { href: "#setup", label: t.nav.setup },
-    { href: "#pricing", label: t.nav.pricing },
+    { href: "#time", label: t.nav.time },
   ];
   return (
     <footer className="l-foot pt-[calc(48px+6vh)] pb-[calc(16px+2vh)]">

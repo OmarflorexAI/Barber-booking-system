@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { landingText as en } from "../../src/lib/i18n/landing";
 
-/** The landing page that sells Barber Master to Shop Owners: English only, the hero, the demo showcase, setup and pricing. */
+/** The landing page that sells Barber Master to Shop Owners: English only, the hero, the demo showcase, setup and time saved. */
 test("opens in English for an English phone", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveURL(/\/$/);
@@ -112,9 +112,9 @@ test("the hero is a full-bleed photo with the h1 and no buttons", async ({ page 
   await expect(page.locator('main img[loading="eager"]')).toHaveCount(1);
 });
 
-test("the page is hero, demo, setup and pricing; the removed sections are gone and no link points at a missing anchor", async ({ page }) => {
+test("the page is hero, demo, setup and time saved; the removed sections are gone and no link points at a missing anchor", async ({ page }) => {
   await page.goto("/");
-  for (const id of ["top", "demo", "setup", "pricing"]) await expect(page.locator(`#${id}`)).toHaveCount(1);
+  for (const id of ["top", "demo", "setup", "time"]) await expect(page.locator(`#${id}`)).toHaveCount(1);
   for (const id of ["how", "why", "faq", "contact", "free-month"]) await expect(page.locator(`#${id}`)).toHaveCount(0);
   await expect(page.locator("details")).toHaveCount(0);
   await expect(page.locator("form")).toHaveCount(0);
@@ -122,10 +122,9 @@ test("the page is hero, demo, setup and pricing; the removed sections are gone a
   const hashes = await page.locator('a[href^="#"]').evaluateAll((as) => as.map((a) => a.getAttribute("href")!.slice(1)).filter(Boolean));
   expect(hashes.length).toBeGreaterThan(0);
   for (const id of new Set(hashes)) await expect(page.locator(`[id="${id}"]`)).toHaveCount(1);
-  // Pricing and the footer send people to the same sign-up page as the nav.
-  for (const scope of ["#pricing", "footer"]) {
-    await expect(page.locator(scope).getByRole("link", { name: en.navSignup }).first()).toHaveAttribute("href", "/login?mode=signup");
-  }
+  // The time section and the footer send people to the same sign-up page as the nav.
+  await expect(page.locator("#time").getByRole("link", { name: en.timeCta })).toHaveAttribute("href", "/login?mode=signup");
+  await expect(page.locator("footer").getByRole("link", { name: en.navSignup }).first()).toHaveAttribute("href", "/login?mode=signup");
 });
 
 test("no sideways scroll at 360px", async ({ page }) => {
