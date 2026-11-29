@@ -25,6 +25,8 @@ Last updated: 2026-11-27. Simplified flow steps 1, 2, 3 (Owner Home) and 6 are d
 
 **Step 4 route map (decided 2026-11-27 by the orchestrator, building now):** tabs Home `/app/day` (kept) · Bookings `/app/bookings` · Clients `/app/clients` · Services `/app/services` · Profile `/app/profile`. Forwards: `/app` → `/app/day`; `/app/shop` and `/app/settings` → `/app/profile`; `/app/settings/services` → `/app/services`; `/app/settings/blocklist` → `/app/clients`. `/app/dashboard` stays as Reports (linked from Home, no tab). The other `/app/settings/*` pages stay as Profile sub-pages at their URLs.
 
+**Landing navbar removed 2026-11-28 (uncommitted).** The floating nav is gone from `/` (`nav.tsx` deleted; `nav-scroll.tsx` stays, `client-nav.tsx` uses it; nav CSS stays, shared with `.client-page`). The scroll-drawn first-month rail is saved for the future product landing: recover it from commit `f96c796` (`src/app/_landing/rail-reveal.tsx`, `setup.tsx`, and the "First-month rail" / "First-month steps" / `month-rail-draw` parts of `globals.css`). Hero no longer pulls up by the nav height.
+
 **Step 4 built 2026-11-28 (uncommitted until the user OKs):**
 - **Tabs:** five Owner tabs, with Profile at `/app/profile` and old URLs forwarded in `next.config.ts`.
 - **Clients** (`src/server/clients/`): search, stats, history, Block/Unblock. The blocklist page is deleted.
@@ -64,6 +66,15 @@ Last updated: 2026-11-27. Simplified flow steps 1, 2, 3 (Owner Home) and 6 are d
 - whether to turn off Pay now and the texts notice on `demo-shop` and retake the landing shots
 
 Before that, 2026-11-26 (night): the simplified-flow plan. Before that, 2026-11-26 (later): six milestones from the user: premium dropdowns, edit/delete Bookings in Today, smooth sidebar and tabs, the Hours & closed days page, and the landing no longer links to a live booking page (below). Everything under "START HERE" that needs the user still does. Source of requirements: `Barbershop Booking System PRD.md`.
+
+## Decisions: shop sites and Owner access (grilling, 2026-11-28)
+
+1. Each shop's site lives at `/b/<slug>` on our domain and is built from the template: hero with a Book button and the next free time, barbers, haircut menu, Visit (hours, address, directions, call), reviews (labeled samples until real), and a footer with the shop's details. No navbar, no login link. Custom domains maybe later, as an add-on.
+2. `/` stays the Barber Master page for Owners until the official product landing replaces it. It gets a small top bar with "Log in" only. The setup section stays, without the rail (saved in f96c796).
+3. Public sign-up is off. A Platform admin creates the Shop and invites the Owner by email at the setup visit ("Your shop is ready" + sign-in link). Admins can resend the invite and change the Owner's email. `/setup` stays in the code, switched off.
+4. Owners and Barbers use the same email sign-in link and stay signed in (Supabase default: no timebox). The phone gets a "Barber Master" app icon (manifest) that opens `/app/day`. No text-message codes.
+5. First sign-in: the Owner lands on `/app/welcome`, a checklist (sign in, add the icon, print the QR card, share the link), plus a printable QR card.
+6. Shop page details: we fill them in at the setup visit (including a wide photo of the shop); the Owner edits them later in Settings → Shop page.
 
 ## Where we are
 
