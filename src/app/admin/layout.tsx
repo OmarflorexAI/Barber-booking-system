@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-export const metadata: Metadata = { title: "Admin · Barber Master", robots: { index: false } };
+export const metadata: Metadata = { title: "Admin", robots: { index: false } };
 
 /** The Platform admin panel's frame: the staff app's look (staff-page), one column, phones first. */
 export default function AdminLayout({ children }: LayoutProps<"/admin">) {
