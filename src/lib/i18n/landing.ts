@@ -25,6 +25,20 @@ const en = {
     anonymous: "Client",
     rated: (n: number) => `Rated ${n} out of 5`,
     with: (barber: string, service: string) => `with ${barber} · ${service}`,
+    // Shown until the demo shop has three real reviews; Google reviews will replace them later.
+    sampleShop: "Fresh Cuts Barbershop",
+    sampleBadge: "Sample reviews",
+    sampleNote: "Examples of what clients write after a visit. The shop's real reviews will show here.",
+    samples: [
+      { name: "Marcus T.", barber: "Carlos", service: "Skin fade", rating: 5, body: "Booked from my phone in a minute and walked right into the chair. Cleanest fade I've had in years." },
+      { name: "Yesenia R.", barber: "Maya", service: "Hair design", rating: 5, body: "Maya did a design for my son's birthday and it came out perfect. He hasn't stopped showing it off." },
+      { name: "Andre P.", barber: "Dre", service: "Haircut + beard", rating: 5, body: "Dre took his time on the beard and the line-up is sharp. I got a text reminder the day before too." },
+      { name: "Kevin M.", barber: "Luis", service: "Hot towel shave", rating: 4, body: "Hot towel shave was relaxing. Had to wait a few minutes, but the result was worth it." },
+      { name: "Luz D.", barber: "Jay", service: "Kids cut", rating: 5, body: "Jay was so patient with my little one. No crying, no stress, and a great cut." },
+      { name: "Chris O.", barber: "Nia", service: "Line up", rating: 5, body: "Quick shape-up on my lunch break. Picked the time online and was out in fifteen minutes." },
+      { name: "Daniel S.", barber: "Carlos", service: "Taper fade", rating: 5, body: "Moving my booking was easy from the link in the text. Carlos remembered exactly how I like it." },
+      { name: "Ramon G.", barber: "Dre", service: "Haircut", rating: 5, body: "Good vibes, fair prices, and they actually stay on time. My go-to shop in the Bronx now." },
+    ],
   },
   // The showcase after the hero: the demo Shop's real Barbers and haircuts, read live (showcase.tsx).
   showcase: {
