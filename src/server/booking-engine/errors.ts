@@ -31,7 +31,10 @@ export type BookingErrorCode =
   | "BARBER_HAS_BOOKINGS" // a Barber with upcoming Bookings cannot be removed yet
   | "OWN_BARBER" // an Owner cannot delete their own Barber profile
   | "SLUG_TAKEN" // another Shop already uses that booking link name
-  | "PRO_ONLY"; // the feature needs the Pro plan (details.feature says which)
+  | "PRO_ONLY" // the feature needs the Pro plan (details.feature says which)
+  | "REVIEW_NOT_ALLOWED" // not a finished Booking, or more than 60 days after it
+  | "REVIEW_EXISTS" // this Booking already has a review
+  | "REVIEW_INVALID"; // rating not 1..5, or the text is longer than 280 characters
 
 export const slotTaken = () => new BookingError("SLOT_TAKEN", "That time was just taken. Please pick another.");
 export const notFound = (what: string) => new BookingError("NOT_FOUND", `${what} not found`);

@@ -7,6 +7,7 @@ import { getSql } from "./db";
 import { createMedia, MEDIA_BUCKET, type Media } from "./media";
 import { createPlatformAdmin, type PlatformAdmin } from "./platform-admin";
 import { createReporting, type Reporting } from "./reporting";
+import { createReviews, type Reviews } from "./reviews";
 import { createShopAdmin, type ShopAdmin } from "./shop-admin";
 import { createSignup, type Signup } from "./signup";
 
@@ -17,6 +18,7 @@ let clientTools: Clients | undefined;
 let platform: PlatformAdmin | undefined;
 let mediaTools: Media | undefined;
 let signupTools: Signup | undefined;
+let reviewTools: Reviews | undefined;
 
 /** The app-wide booking engine, bound to the server's Postgres pool. */
 export function bookingEngine(): BookingEngine {
@@ -52,6 +54,12 @@ export function platformAdmin(): PlatformAdmin {
 export function signup(): Signup {
   signupTools ??= createSignup(getSql());
   return signupTools;
+}
+
+/** Client reviews: left through the /m link after a real visit, shown on the Shop's page. */
+export function reviews(): Reviews {
+  reviewTools ??= createReviews(getSql());
+  return reviewTools;
 }
 
 /** Shop pictures (M1): signed uploads into the public `shop-media` bucket, via the service role. */

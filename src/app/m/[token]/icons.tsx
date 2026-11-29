@@ -93,3 +93,21 @@ export function ArrowLeftIcon(p: IconProps) {
     </Svg>
   );
 }
+
+/** A review star: outlined when empty, filled with the current text color when on. */
+export function StarIcon({ className = "h-7 w-7", filled = false }: IconProps & { filled?: boolean }) {
+  return (
+    <svg
+      aria-hidden="true"
+      focusable="false"
+      viewBox="0 0 24 24"
+      fill={filled ? "currentColor" : "none"}
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinejoin="round"
+      className={className}
+    >
+      <path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8L12 3.6Z" />
+    </svg>
+  );
+}

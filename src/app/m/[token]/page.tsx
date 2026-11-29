@@ -9,10 +9,12 @@ import { DEFAULT_ACCENT, isAccent, type Accent } from "@/lib/accents";
 import { formatCutoff, formatMoney, type Dictionary, type Locale } from "@/lib/i18n/dictionaries";
 import { getDictionary } from "@/lib/i18n/server";
 import { formatPhone } from "@/lib/phone";
-import { bookingEngine } from "@/server/engine";
+import { bookingEngine, reviews } from "@/server/engine";
+import { REVIEW_BODY_MAX, shortAuthorName } from "@/server/reviews";
 import { clock, initials, longDay, sameLocalDay, shortDay } from "./format";
 import { BookedCheck, CalendarIcon, ClockIcon, CrossCircleIcon, PhoneIcon } from "./icons";
 import { AwaitingPayment, HoldCountdown, ManageActions, PayNowButton } from "./manage-actions";
+import { ReviewCard } from "./review-form";
 
 // The token in the URL is a credential: keep it out of search engines and referrers.
 export const metadata: Metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" };
@@ -56,7 +58,11 @@ async function Manage({
   const justPaid = query.paid === "1";
   await connection();
   const now = new Date();
-  const [{ locale, t }, data] = await Promise.all([getDictionary(), bookingEngine().getBookingByToken(token, now)]);
+  const [{ locale, t }, data, review] = await Promise.all([
+    getDictionary(),
+    bookingEngine().getBookingByToken(token, now),
+    reviews().getReviewForToken(token, now),
+  ]);
   const m = t.manage;
 
   if (!data) {
@@ -85,6 +91,19 @@ async function Manage({
   return (
     <Shell locale={locale} t={t} shop={shop} accent={isAccent(data.accent) ? data.accent : DEFAULT_ACCENT}>
       <Summary data={data} view={view} locale={locale} t={t} serviceName={serviceName} price={price} inactive={inactive} />
+
+      {review && (review.canReview || review.review) && (
+        <div className="c-in" style={stagger(1)}>
+          <ReviewCard
+            token={token}
+            locale={locale}
+            barberName={data.barberName}
+            author={shortAuthorName(data.clientName)}
+            maxLength={REVIEW_BODY_MAX}
+            existing={review.review ? { rating: review.review.rating, body: review.review.body } : null}
+          />
+        </div>
+      )}
 
       {view === "booked" && (
         <>

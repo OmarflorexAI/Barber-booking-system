@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { LOCALE_NAMES } from "@/lib/i18n/dictionaries";
 import { shopPlan } from "@/server/booking-engine/plans";
 import { getSql } from "@/server/db";
+import { reviews as reviewsModule } from "@/server/engine";
 import { createClient } from "@/lib/supabase/server";
 import { ChevronIcon, NavIcon } from "../_shell/icons";
 import { RowsSkeleton } from "../_shell/skeleton";
@@ -14,6 +15,7 @@ import { focusRing, ownerContext } from "../settings/_owner";
 import { CopyLink } from "../settings/shop/copy-link";
 import { siteOrigin } from "../settings/shop/origin";
 import { ProRow } from "../settings/upgrade";
+import { ReviewsSection } from "./reviews-section";
 
 export const metadata: Metadata = { title: "Profile", robots: { index: false } };
 
@@ -72,7 +74,7 @@ async function Profile() {
   const p = t.plans;
   const sql = getSql();
   const supabase = await createClient();
-  const [plan, [texting], shopRes, origin] = await Promise.all([
+  const [plan, [texting], shopRes, origin, ownerReviews] = await Promise.all([
     shopPlan(sql, membership.shopId),
     sql<{ on: boolean }[]>`select sms_enabled as on from public.shops where id = ${membership.shopId}`,
     supabase
@@ -81,6 +83,7 @@ async function Profile() {
       .eq("id", membership.shopId)
       .single<{ slug: string; name: string; address: string | null; logo_url: string | null; cover_url: string | null }>(),
     siteOrigin(),
+    reviewsModule().listReviewsForOwner({ userId: staff.userId, shopId: membership.shopId }),
   ]);
   const shop = shopRes.data;
   if (!shop) throw new Error("Couldn't load the Shop");
@@ -204,6 +207,22 @@ async function Profile() {
       <Group label={pt.groups.app} labelId="g-app">
         {APP_ROWS.map(renderRow)}
       </Group>
+
+      <ReviewsSection
+        shopId={membership.shopId}
+        locale={locale}
+        timezone="America/New_York"
+        rows={ownerReviews.map((x) => ({
+          id: x.id,
+          authorName: x.authorName,
+          barberName: x.barberName,
+          serviceName: x.serviceName[locale],
+          rating: x.rating,
+          body: x.body,
+          createdAt: x.createdAt.toISOString(),
+          hidden: x.hidden,
+        }))}
+      />
 
       {staff.isPlatformAdmin && ADMIN_PANEL_READY && (
         <ul className={LIST}>

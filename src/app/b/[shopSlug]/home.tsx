@@ -4,6 +4,8 @@ import type { BookingEngine } from "@/server/booking-engine";
 import { addDays, toLocal } from "@/server/booking-engine/time";
 import { PhoneIcon } from "@/components/client-shell";
 import { dictionaries, formatMoney, formatTime, type Dictionary, type Locale } from "@/lib/i18n/dictionaries";
+import type { PublicReview } from "@/server/reviews";
+import { ShopReviews } from "./reviews";
 import { ShopFooter } from "./shop-footer";
 
 type Catalog = NonNullable<Awaited<ReturnType<BookingEngine["getShopCatalog"]>>>;
@@ -26,7 +28,7 @@ const stagger = (i: number) => ({ "--i": i }) as React.CSSProperties;
  * Images: Storage URLs (1200-2400 px sources). next.config allows the Storage public path in
  * images.remotePatterns, so next/image resizes them (AVIF/WebP, srcset from sizes) and lazy-loads.
  */
-export function ClientHome({ catalog, locale, now }: { catalog: Catalog; locale: Locale; now: Date }) {
+export function ClientHome({ catalog, locale, now, reviews = [] }: { catalog: Catalog; locale: Locale; now: Date; reviews?: PublicReview[] }) {
   const t = dictionaries[locale];
   const { shop, services, barbers } = catalog;
   const bookHref = `/b/${shop.slug}/book`;
@@ -79,6 +81,8 @@ export function ClientHome({ catalog, locale, now }: { catalog: Catalog; locale:
           </section>
         </div>
       )}
+
+      <ShopReviews reviews={reviews} t={t} locale={locale} tz={shop.timezone} />
 
       <ShopFooter shop={shop} t={t} locale={locale} />
     </div>

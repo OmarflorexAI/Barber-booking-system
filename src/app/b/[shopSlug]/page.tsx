@@ -5,7 +5,7 @@ import { ClientShell } from "@/components/client-shell";
 import { DEFAULT_ACCENT, isAccent } from "@/lib/accents";
 import { dictionaries } from "@/lib/i18n/dictionaries";
 import { getLocale } from "@/lib/i18n/server";
-import { bookingEngine } from "@/server/engine";
+import { bookingEngine, reviews } from "@/server/engine";
 import { ClientHome } from "./home";
 
 /** The Client home (what the QR code opens). Booking itself is /b/<shopSlug>/book. */
@@ -23,6 +23,7 @@ async function ShopHome({ params, searchParams }: { params: Promise<{ shopSlug: 
   const now = new Date();
   const [locale, catalog] = await Promise.all([getLocale(), bookingEngine().getShopCatalog(shopSlug, now)]);
   if (!catalog) notFound();
+  const shopReviews = await reviews().listShopReviews({ shopId: catalog.shop.id, limit: 24 });
   // Opened from our landing ("See a real booking page"): the top bar offers the way back.
   const fromSite = query.from === "site";
   const accent = isAccent(catalog.shop.accent) ? catalog.shop.accent : DEFAULT_ACCENT;
@@ -30,7 +31,7 @@ async function ShopHome({ params, searchParams }: { params: Promise<{ shopSlug: 
     // The Shop's accent (globals.css → "Client page accent"); `contents` keeps the layout untouched.
     <div data-accent={accent} className="contents">
       <ClientShell locale={locale} t={dictionaries[locale]} shop={null} backHref={fromSite ? (locale === "es" ? "/es" : "/") : undefined}>
-        <ClientHome catalog={catalog} locale={locale} now={now} />
+        <ClientHome catalog={catalog} locale={locale} now={now} reviews={shopReviews} />
       </ClientShell>
     </div>
   );
