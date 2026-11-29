@@ -25,7 +25,7 @@ async function Year() {
  */
 export function Footer({ t }: SectionProps) {
   const sections = [
-    { href: "#setup", label: t.nav.setup },
+    { href: "#setup", label: t.setupLink },
   ];
   return (
     <footer className="l-foot pt-[calc(48px+6vh)] pb-[calc(16px+2vh)]">
@@ -45,12 +45,12 @@ export function Footer({ t }: SectionProps) {
               </span>
             </a>
             <p className="mt-5 max-w-[40ch] text-base leading-relaxed text-muted-foreground">{t.footer}</p>
-            <a href="/login?mode=signup" className={`mt-4 gap-1.5 font-medium text-foreground ${base}`}>
-              <span className={drawn}>{t.navSignup}</span>
+            <Link href="/login" className={`mt-4 gap-1.5 font-medium text-foreground ${base}`}>
+              <span className={drawn}>{t.navLogin}</span>
               <span aria-hidden="true" className="transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none">
                 →
               </span>
-            </a>
+            </Link>
           </div>
 
           <nav aria-labelledby="footer-page-title" className="md:min-w-48 md:pt-2">

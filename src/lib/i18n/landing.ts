@@ -7,11 +7,8 @@ const en = {
   staffSignIn: "Staff sign in",
   skipLink: "Skip to content",
 
-  nav: { setup: "Setup" },
-  navLabel: "Sections",
-  navMenu: "Menu",
   navLogin: "Log in",
-  navSignup: "Sign up",
+  setupLink: "Setup",
 
   heroTitle: "Stop answering the phone in the middle of a cut.",
   heroBody:
@@ -32,7 +29,7 @@ const en = {
     samples: [
       { name: "Marcus T.", barber: "Carlos", service: "Skin fade", rating: 5, body: "Booked from my phone in a minute and walked right into the chair. Cleanest fade I've had in years." },
       { name: "Yesenia R.", barber: "Maya", service: "Hair design", rating: 5, body: "Maya did a design for my son's birthday and it came out perfect. He hasn't stopped showing it off." },
-      { name: "Andre P.", barber: "Dre", service: "Haircut + beard", rating: 5, body: "Dre took his time on the beard and the line-up is sharp. I got a text reminder the day before too." },
+      { name: "Tony R.", barber: "Dre", service: "Haircut + beard", rating: 5, body: "Dre took his time on the beard and the line-up is sharp. I got a text reminder the day before too." },
       { name: "Kevin M.", barber: "Luis", service: "Hot towel shave", rating: 4, body: "Hot towel shave was relaxing. Had to wait a few minutes, but the result was worth it." },
       { name: "Luz D.", barber: "Jay", service: "Kids cut", rating: 5, body: "Jay was so patient with my little one. No crying, no stress, and a great cut." },
       { name: "Chris O.", barber: "Nia", service: "Line up", rating: 5, body: "Quick shape-up on my lunch break. Picked the time online and was out in fifteen minutes." },

@@ -65,7 +65,6 @@ function JsonLd() {
  * (and back in).
  * Per section, not one box around the whole page: React names only the boundaries on screen,
  * so the browser snapshots the one or two sections in view instead of the full landing.
- * The nav names its own layers (nav.tsx).
  */
 function Swap({ children }: { children: ReactNode }) {
   return (
@@ -85,8 +84,6 @@ function Swap({ children }: { children: ReactNode }) {
  */
 export function Landing() {
   const props = { t };
-  // The nav is a client component: send it only its own strings, not the whole page's text.
-  const navText = { nav: t.nav, navLabel: t.navLabel, navMenu: t.navMenu, navLogin: t.navLogin, navSignup: t.navSignup };
   return (
     <div lang="en" className="landing min-h-screen overflow-x-clip antialiased">
       {/* Coming from the Spanish app or login in the same tab, <html lang> still says "es". */}
@@ -98,7 +95,7 @@ export function Landing() {
       >
         {t.skipLink}
       </a>
-      <Nav t={navText} />
+      <Nav {...props} />
       <main id="main">
         <Swap>
           <Hero {...props} />

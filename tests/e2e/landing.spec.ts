@@ -122,8 +122,19 @@ test("the page is hero, demo and setup; the removed sections are gone and no lin
   const hashes = await page.locator('a[href^="#"]').evaluateAll((as) => as.map((a) => a.getAttribute("href")!.slice(1)).filter(Boolean));
   expect(hashes.length).toBeGreaterThan(0);
   for (const id of new Set(hashes)) await expect(page.locator(`[id="${id}"]`)).toHaveCount(1);
-  // The footer sends people to the same sign-up page as the nav.
-  await expect(page.locator("footer").getByRole("link", { name: en.navSignup }).first()).toHaveAttribute("href", "/login?mode=signup");
+});
+
+test("the top bar has the name and exactly one Log in link; Sign up appears nowhere", async ({ page }) => {
+  await page.goto("/");
+  const bar = page.locator("header");
+  await expect(bar).toHaveCount(1);
+  await expect(bar.getByRole("link")).toHaveCount(2); // the Barber Master mark (home) and Log in
+  await expect(bar.getByRole("link", { name: en.navLogin })).toHaveAttribute("href", "/login");
+  await expect(bar.getByRole("button")).toHaveCount(0);
+  await expect(page.getByText(/sign.?up/i)).toHaveCount(0);
+  await expect(page.locator('a[href*="signup"]')).toHaveCount(0);
+  await expect(page.locator("main section").first()).toHaveAttribute("id", "top");
+  expect((await page.locator("#top").boundingBox())!.y).toBeLessThanOrEqual(1);
 });
 
 test("no sideways scroll at 360px", async ({ page }) => {

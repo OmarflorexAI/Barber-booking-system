@@ -5,8 +5,7 @@ import type { SectionProps } from "./types";
 /**
  * The first view: a full-bleed photo of the shop (a licensed landscape Unsplash picture,
  * darkened for contrast), the promise and one line of body. Nothing else.
- * The section is pulled up by the sticky nav's height (-mt-20) so the photo runs from the very
- * top of the page and the floating nav pill sits on it. The text rises in once on load
+ * The section is pulled up by the sticky top bar's height (-mt-20) so the photo runs from the very top of the page and the bar sits on it. The text rises in once on load
  * (.hero-rise: opacity and translate only).
  */
 export function Hero({ t }: SectionProps) {
