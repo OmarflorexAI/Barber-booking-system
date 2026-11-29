@@ -43,7 +43,6 @@ function HeaderLayer({ name, children }: { name: string; children: ReactNode }) 
 export function Nav({ t }: { t: NavText }) {
   const links = [
     { href: "#setup", label: t.nav.setup },
-    { href: "#time", label: t.nav.time },
   ];
   // No ?lang: the login page goes by the saved language, else the browser's.
   const loginHref = "/login";

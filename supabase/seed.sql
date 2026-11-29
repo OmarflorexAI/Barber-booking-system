@@ -43,7 +43,28 @@ services as (
      'Corte completo y arreglo de barba en una sola visita.'),
     ('Kids cut (under 12)', 'Corte de niño (menor de 12)', 30, 0, 4,
      'A haircut for kids under 12.',
-     'Corte de pelo para niños menores de 12 años.')
+     'Corte de pelo para niños menores de 12 años.'),
+    ('Taper fade',        'Taper (desvanecido bajo)', 30, 0, 5,
+     'A gradual fade that goes short at the sideburns and neckline, longer on top.',
+     'Desvanecido gradual que queda corto en las patillas y la nuca, más largo arriba.'),
+    ('Burst fade',        'Burst fade (desvanecido en curva)', 45, 0, 6,
+     'A fade that curves around the ear and drops at the back. Goes well with a mohawk or curls on top.',
+     'Desvanecido que rodea la oreja en curva y baja por detrás. Va bien con mohicano o rizos arriba.'),
+    ('Textured crop',     'Corte texturizado (crop)', 45, 0, 7,
+     'A short, textured top pushed forward, with a faded back and sides.',
+     'Arriba corto y texturizado, peinado hacia adelante, con desvanecido atrás y a los lados.'),
+    ('Buzz cut',          'Rapado con máquina', 15, 0, 8,
+     'One clipper length all over, with a clean neckline.',
+     'Todo a un mismo número de máquina, con la nuca limpia.'),
+    ('Line up',           'Cerquillo (line up)', 15, 0, 9,
+     'Sharp edges on the hairline, temples and neck. No haircut.',
+     'Contorno marcado en la frente, las sienes y la nuca. Sin corte.'),
+    ('Hot towel shave',   'Afeitado con toalla caliente', 30, 0, 10,
+     'A straight-razor shave with hot towels and lather.',
+     'Afeitado con navaja, toallas calientes y espuma.'),
+    ('Hair design',       'Diseño en el pelo', 15, 0, 11,
+     'Lines or a design of your choice cut in with a trimmer. Book it with your haircut.',
+     'Líneas o un diseño a tu gusto hechos con máquina. Resérvalo junto con tu corte.')
   ) as s(en, es, dur, buf, sort, den, des)
   returning id, shop_id, name_en
 ),
@@ -52,11 +73,16 @@ prices as (
   select b.shop_id, b.id, s.id,
     case s.name_en
       when 'Haircut' then 3000 when 'Skin fade' then 3500 when 'Beard trim' then 1500
-      when 'Haircut + beard' then 4000 else 2000 end
+      when 'Haircut + beard' then 4000 when 'Taper fade' then 3000 when 'Burst fade' then 3500
+      when 'Textured crop' then 3500 when 'Buzz cut' then 2000 when 'Line up' then 1500
+      when 'Hot towel shave' then 3000 when 'Hair design' then 1500 else 2000 end
       + case b.display_name when 'Carlos' then 500 else 0 end,
     case when s.name_en = 'Haircut + beard' then 3500 end,
     case when s.name_en = 'Haircut + beard' then now() + interval '14 days' end
   from barbers b cross join services s
+  -- Shaves and hair designs are offered only by the Barbers who do them.
+  where (s.name_en <> 'Hot towel shave' or b.display_name in ('Carlos', 'Dre', 'Luis'))
+    and (s.name_en <> 'Hair design' or b.display_name in ('Maya', 'Carlos'))
   returning barber_id
 )
 insert into public.weekly_hours (shop_id, barber_id, weekday, start_time, end_time, break_start, break_end)

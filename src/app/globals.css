@@ -1390,6 +1390,41 @@ body:has(.landing) {
 .landing .lx-row::-webkit-scrollbar {
   display: none;
 }
+/* Haircut slider (haircut-slider.tsx): the row fades out on a side that still has tiles. */
+.landing .lx-cuts {
+  --fade-l: 1.5rem;
+  --fade-r: 1.5rem;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent);
+}
+.landing .lx-cuts[data-start] {
+  --fade-l: 0px;
+}
+.landing .lx-cuts[data-end] {
+  --fade-r: 0px;
+}
+.landing .lx-arrow {
+  color: var(--l-fg);
+  background: oklch(26% 0.005 264);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.1),
+    inset 0 0 0 1px rgb(255 255 255 / 0.08);
+  transition: opacity 0.2s cubic-bezier(0.2, 0, 0, 1);
+}
+@media (hover: hover) {
+  .landing .lx-arrow:not(:disabled):hover {
+    background: oklch(31% 0.005 264);
+  }
+}
+.landing .lx-arrow:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+@media (prefers-reduced-motion: reduce) {
+  .landing .lx-arrow {
+    transition: none;
+  }
+}
 .landing .lx-cut-bar {
   color: rgb(255 255 255);
   background: oklch(10% 0.004 260 / 0.72);
@@ -1420,68 +1455,6 @@ body:has(.landing) {
 @media (prefers-reduced-motion: reduce) {
   .landing :is(.lx-cut, .lx-cut-img) {
     transition: none;
-  }
-}
-
-/* From Uiverse.io by e-coders - https://uiverse.io/e-coders/new-shrimp-32
-   MIT License, Copyright (c) e-coders (E - Coders (Aasheesh Agarwal))
-   Adapted: colors inverted for the near-black landing ground (light outline and text at rest,
-   light fill with dark text on hover), Hanken Grotesk, a focus ring, and no movement when
-   reduced motion is on. It is a link, so it centers its label with flex. */
-.landing .lx-uiverse-btn {
-  appearance: none;
-  background-color: transparent;
-  border: 0.125em solid #ececec;
-  border-radius: 0.9375em;
-  box-sizing: border-box;
-  color: #ececec;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-family: inherit;
-  font-size: 16px;
-  font-weight: 600;
-  line-height: normal;
-  margin: 0;
-  min-height: 3.75em;
-  min-width: 0;
-  outline: none;
-  padding: 1em 2.3em;
-  text-align: center;
-  text-decoration: none;
-  transition: all 300ms cubic-bezier(0.23, 1, 0.32, 1);
-  user-select: none;
-  -webkit-user-select: none;
-  touch-action: manipulation;
-  will-change: transform;
-}
-.landing .lx-uiverse-btn:disabled {
-  pointer-events: none;
-}
-.landing .lx-uiverse-btn:focus-visible {
-  outline: 2px solid #fff;
-  outline-offset: 3px;
-}
-@media (hover: hover) {
-  .landing .lx-uiverse-btn:hover {
-    color: #1a1a1a;
-    background-color: #ececec;
-    box-shadow: rgba(0, 0, 0, 0.25) 0 8px 15px;
-    transform: translateY(-2px);
-  }
-}
-.landing .lx-uiverse-btn:active {
-  box-shadow: none;
-  transform: translateY(0);
-}
-@media (prefers-reduced-motion: reduce) {
-  .landing .lx-uiverse-btn {
-    transition: color 0.01ms, background-color 0.01ms;
-  }
-  .landing .lx-uiverse-btn:hover,
-  .landing .lx-uiverse-btn:active {
-    transform: none;
   }
 }
 
@@ -4181,4 +4154,151 @@ body:has(.landing) {
   .oh-c-service { align-self: end; }
   .oh-c-price { align-self: start; justify-self: start; }
   .oh-head .oh-c-service { align-self: center; }
+}
+
+/* Client home: the reviews marquee (b/[shopSlug]/reviews.tsx). Four or more reviews slide
+   by one copy of the list (transform only); fewer, or reduced motion, is a scroll-snap row. */
+.c-reviews {
+  overflow: hidden;
+  padding-block: 0.25rem 1.5rem;
+  --c-depth: 0 1px 1px oklch(0% 0 0 / 0.08), 0 3px 6px -2px oklch(0% 0 0 / 0.1), 0 12px 24px -10px oklch(0% 0 0 / 0.16);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 1.5rem, #000 calc(100% - 1.5rem), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 1.5rem, #000 calc(100% - 1.5rem), transparent);
+}
+.c-reviews-track {
+  display: flex;
+  width: max-content;
+}
+.c-review-item {
+  display: flex;
+  flex: none;
+  width: 17rem;
+  margin-inline-end: 0.75rem;
+}
+@media (min-width: 640px) {
+  .c-review-item {
+    width: 19rem;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .c-reviews:not(.c-reviews-static) .c-reviews-track {
+    animation: c-reviews-slide calc(var(--n) * 9s) linear infinite;
+  }
+  .c-reviews:not(.c-reviews-static):is(:hover, :focus, :focus-within, :active) .c-reviews-track {
+    animation-play-state: paused;
+  }
+}
+/* The ring sits inside the box: overflow and the edge mask would clip an outside outline. */
+.c-reviews:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+@keyframes c-reviews-slide {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .c-review-item[aria-hidden="true"] {
+    display: none;
+  }
+}
+.c-reviews-static {
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 1rem;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+.c-reviews-static::-webkit-scrollbar {
+  display: none;
+}
+.c-reviews-static .c-reviews-track {
+  padding-inline: 1rem;
+}
+.c-reviews-static .c-review-item {
+  scroll-snap-align: start;
+}
+@media (min-width: 1024px) {
+  .c-reviews-static {
+    overflow: visible;
+  }
+  .c-reviews-static .c-reviews-track {
+    width: auto;
+    justify-content: center;
+    padding-inline: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .c-reviews {
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 1rem;
+    scrollbar-width: none;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .c-reviews::-webkit-scrollbar {
+    display: none;
+  }
+  .c-reviews .c-reviews-track {
+    padding-inline: 1rem;
+  }
+  .c-reviews .c-review-item {
+    scroll-snap-align: start;
+  }
+}
+
+/* Reviews marquee (reviews.tsx): two rows drifting in opposite directions, transform only.
+   The track holds two identical groups and slides by exactly one (-50%), so the loop is seamless.
+   The row fades into the page ground at both edges with a mask. Hover or focus pauses it. */
+.landing .lx-rv-view {
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent);
+}
+.landing .lx-rv-track {
+  --duration: 60s;
+  display: flex;
+  width: max-content;
+  animation: lx-rv-slide var(--duration) linear infinite;
+  will-change: transform;
+}
+.landing .lx-rv-reverse .lx-rv-track {
+  animation-direction: reverse;
+}
+.landing .lx-rv:hover .lx-rv-track,
+.landing .lx-rv:focus-within .lx-rv-track,
+.landing .lx-rv-view:focus .lx-rv-track {
+  animation-play-state: paused;
+}
+/* The ring sits inside the box: the edge mask would clip an outside outline. */
+.landing .lx-rv-view:focus-visible {
+  outline: 2px solid var(--l-fg);
+  outline-offset: -2px;
+}
+@keyframes lx-rv-slide {
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+/* Reduced motion: one static row you can scroll sideways, no copies. */
+@media (prefers-reduced-motion: reduce) {
+  .landing .lx-rv-view {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .landing .lx-rv-view::-webkit-scrollbar {
+    display: none;
+  }
+  .landing .lx-rv-track {
+    animation: none;
+    padding-inline: 1.5rem;
+  }
+  .landing .lx-rv-dup,
+  .landing .lx-rv-view[aria-hidden="true"] {
+    display: none;
+  }
 }

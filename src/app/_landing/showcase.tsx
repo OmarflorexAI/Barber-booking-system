@@ -7,6 +7,7 @@ import { addDays, toLocal } from "@/server/booking-engine/time";
 import { bookingEngine } from "@/server/engine";
 import { landingText as t, type LandingDictionary } from "@/lib/i18n/landing";
 import { Container, focusRing } from "./ui";
+import { HaircutSlider } from "./haircut-slider";
 
 type Catalog = NonNullable<Awaited<ReturnType<BookingEngine["getShopCatalog"]>>>;
 type Barber = Catalog["barbers"][number];
@@ -62,14 +63,13 @@ export async function Showcase() {
           ))}
         </ul>
 
-        <h3 className="lx-h3 mt-4">{s.haircutsTitle}</h3>
-        <ul className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 lg:gap-4">
+        <HaircutSlider title={s.haircutsTitle} prevLabel={s.haircutsPrev} nextLabel={s.haircutsNext}>
           {services.map((svc) => (
-            <li key={svc.id} className="flex">
+            <li key={svc.id} className="flex w-[10.5rem] shrink-0 snap-start sm:w-[12rem] lg:w-[calc((100%-4rem)/5)]">
               <HaircutTile service={svc} t={t} href={`${bookHref}?service=${svc.id}`} />
             </li>
           ))}
-        </ul>
+        </HaircutSlider>
       </Container>
     </section>
   );
@@ -79,7 +79,7 @@ function BarberCard({ barber, t, free, href }: { barber: Barber; t: LandingDicti
   const specialties = barber.specialties.slice(0, 4);
   return (
     <article className="lx-card flex w-full flex-col overflow-hidden">
-      <div className="lx-photo relative aspect-[5/4]">
+      <div className="lx-photo relative aspect-[4/5]">
         {barber.photoUrl ? (
           <Image src={barber.photoUrl} alt="" fill quality={85} sizes="(min-width: 1024px) 20rem, 15.5rem" className="object-cover" />
         ) : (
@@ -122,7 +122,7 @@ function HaircutTile({ service: s, t, href }: { service: Service; t: LandingDict
     <Link href={href} className={`lx-card lx-cut relative flex aspect-[4/5] w-full flex-col justify-end overflow-hidden ${focusRing}`}>
       {s.photoUrl ? (
         <span className="lx-photo absolute inset-0">
-          <Image src={s.photoUrl} alt="" fill quality={85} sizes="(min-width: 1024px) 12rem, (min-width: 640px) 33vw, 50vw" className="lx-cut-img object-cover" />
+          <Image src={s.photoUrl} alt="" fill quality={85} sizes="(min-width: 640px) 12rem, 10.5rem" className="lx-cut-img object-cover" />
         </span>
       ) : (
         <span aria-hidden="true" className="lx-initials absolute inset-0" />

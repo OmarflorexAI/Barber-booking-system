@@ -7,7 +7,7 @@ const en = {
   staffSignIn: "Staff sign in",
   skipLink: "Skip to content",
 
-  nav: { setup: "Setup", time: "Your time" },
+  nav: { setup: "Setup" },
   navLabel: "Sections",
   navMenu: "Menu",
   navLogin: "Log in",
@@ -17,6 +17,15 @@ const en = {
   heroBody:
     "Clients scan the QR code on your counter and book on their phone. Your barber gets an alert. We set it up with you, and the first month is free.",
 
+  // Real Client reviews of the demo Shop, above the footer (reviews.tsx).
+  reviews: {
+    title: (shop: string) => `What clients say about ${shop}`,
+    note: "Reviews left by clients after their visit.",
+    rowLabel: "Client reviews, scrolling. Focus to pause.",
+    anonymous: "Client",
+    rated: (n: number) => `Rated ${n} out of 5`,
+    with: (barber: string, service: string) => `with ${barber} · ${service}`,
+  },
   // The showcase after the hero: the demo Shop's real Barbers and haircuts, read live (showcase.tsx).
   showcase: {
     title: "See it working: a real demo shop",
@@ -24,6 +33,8 @@ const en = {
       `${shop} is our demo shop. These are its barbers, its haircuts and the times they're really free. Tap one to open the booking page your clients would see.`,
     barbersTitle: (shop: string) => `Meet the barbers at ${shop}`,
     haircutsTitle: "Haircuts",
+    haircutsPrev: "Previous haircuts",
+    haircutsNext: "More haircuts",
     specialties: "Specialties",
     availableToday: "Available today",
     tomorrow: "Tomorrow",
@@ -66,48 +77,6 @@ const en = {
       tags: ["Your weeks on the Dashboard", "No contract", "Your client list stays yours"],
     },
   ],
-
-  // Time given back (time.tsx): plain jobs, before and with Barber Master. No numbers.
-  timeTitle: "Get your hours back.",
-  timeBody:
-    "Think of every call you took with clippers in your hand, every text you answered after closing, every night you added up the day by hand. Barber Master takes those jobs off you, so the time goes back to the chair.",
-  timeBefore: "Today",
-  timeAfter: "With Barber Master",
-  timeRows: [
-    {
-      task: "Taking bookings",
-      before: "The phone rings mid-cut. You stop, find a pen, find a time.",
-      after: "Clients book on their phone, any hour, with no app and no account. You never put the clippers down.",
-    },
-    {
-      task: "Changes and cancellations",
-      before: "Back-and-forth texts to move one haircut by an hour.",
-      after: "Clients move or cancel from their own link. The time opens up by itself.",
-    },
-    {
-      task: "No-shows",
-      before: "An empty chair because someone forgot.",
-      after: "Clients get a reminder text with a link to change or cancel, so they tell you before they skip.",
-    },
-    {
-      task: "Knowing who's next",
-      before: "Checking the book between cuts, or asking the shop.",
-      after: "Each barber gets an alert by email or text for every booking.",
-    },
-    {
-      task: "Walk-ins and calls",
-      before: "A name on a scrap of paper, and a time you hope is free.",
-      after: "Add them to the day in a few taps, on the same screen as the online bookings.",
-    },
-    {
-      task: "Counting the day",
-      before: "Adding up Cash, Zelle and Card after the last cut.",
-      after: "Mark how each haircut was paid. The day's earnings add themselves up.",
-    },
-  ],
-  timeClose: "Same chairs, same barbers, fewer interruptions. See it in your own shop.",
-  timeCta: "Start your free month",
-  timePrice: "First month free, then $50 a month. No contract.",
 
   shopName: "Shop name",
   ownerName: "Your name",

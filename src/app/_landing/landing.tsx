@@ -6,9 +6,9 @@ import { Footer } from "./footer";
 import { Hero } from "./hero";
 import { HtmlLang } from "./html-lang";
 import { Nav } from "./nav";
+import { Reviews } from "./reviews";
 import { Setup } from "./setup";
 import { Showcase } from "./showcase";
-import { Time } from "./time";
 import { focusRing } from "./ui";
 
 /**
@@ -110,7 +110,7 @@ export function Landing() {
           <Setup {...props} />
         </Swap>
         <Swap>
-          <Time {...props} />
+          <Reviews />
         </Swap>
       </main>
       <Swap>

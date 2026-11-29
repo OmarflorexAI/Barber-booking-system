@@ -52,6 +52,13 @@ The demo Shop (`demo-shop`, "Fresh Cuts Barbershop") photos are also from Unspla
 | Demo Service photo: Beard trim | David Cano Soriano | https://unsplash.com/photos/02yJ27pwyAs |
 | Demo Service photo: Haircut + beard | Agustin Fernandez | https://unsplash.com/photos/1Pmp9uxK8X8 |
 | Demo Service photo: Kids cut (under 12) | Kawê Rodrigues | https://unsplash.com/photos/iGf2nAz7QZg |
+| Demo Service photo: Taper fade | Victor Sirbu | https://unsplash.com/photos/KCbiN8RkZEM |
+| Demo Service photo: Burst fade | Langanis Studio | https://unsplash.com/photos/nahzpyAy-hw |
+| Demo Service photo: Textured crop | Langanis Studio | https://unsplash.com/photos/HR7nwBGqc84 |
+| Demo Service photo: Buzz cut | Mitchell Orr | https://unsplash.com/photos/xO8OpsasyZA |
+| Demo Service photo: Line up | John Rodriguez | https://unsplash.com/photos/g4lupAofR9c |
+| Demo Service photo: Hot towel shave | Antonio Reynoso | https://unsplash.com/photos/1Ig9rw7aC5g |
+| Demo Service photo: Hair design | Amritpal Singh | https://unsplash.com/photos/wE-GAKR9WaY |
 | Demo Barber photo: Luis | SoyBreno | https://unsplash.com/photos/LtLSu-2dvAU |
 | Demo Barber photo: Jay | John Rodriguez | https://unsplash.com/photos/HnAlx-30JBI |
 | Demo Barber photo: Lenin | Jamakassi | https://unsplash.com/photos/YyqdjtemqIU |
