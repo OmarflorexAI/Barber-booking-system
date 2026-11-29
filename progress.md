@@ -70,7 +70,7 @@ Before that, 2026-11-26 (night): the simplified-flow plan. Before that, 2026-11-
 ## Decisions: shop sites and Owner access (grilling, 2026-11-28)
 
 1. Each shop's site lives at `/b/<slug>` on our domain and is built from the template: hero with a Book button and the next free time, barbers, haircut menu, Visit (hours, address, directions, call), reviews (labeled samples until real), and a footer with the shop's details. No navbar, no login link. Custom domains maybe later, as an add-on.
-2. `/` stays the Barber Master page for Owners until the official product landing replaces it. It gets a small top bar with "Log in" only. The setup section stays, without the rail (saved in f96c796).
+2. `/` shows the demo shop's customer site (the shop-site template), not an Owner landing. Owners reach the app through the invite email and the home-screen icon; no login link on customer pages. The old Owner landing is in git history before this change, for the future product landing.
 3. Public sign-up is off. A Platform admin creates the Shop and invites the Owner by email at the setup visit ("Your shop is ready" + sign-in link). Admins can resend the invite and change the Owner's email. `/setup` stays in the code, switched off.
 4. Owners and Barbers use the same email sign-in link and stay signed in (Supabase default: no timebox). The phone gets a "Barber Master" app icon (manifest) that opens `/app/day`. No text-message codes.
 5. First sign-in: the Owner lands on `/app/welcome`, a checklist (sign in, add the icon, print the QR card, share the link), plus a printable QR card.
