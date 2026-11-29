@@ -41,6 +41,19 @@ Last updated: 2026-11-27. Simplified flow steps 1, 2, 3 (Owner Home) and 6 are d
   - `settings.note`, `settings.rows.*` and `settings.services` dictionary keys look unused.
   - The `Switch` in prices-list.tsx could be shared.
 
+**Reviews and landing pass, 2026-11-28 (multi-agent mission W1–W9, uncommitted until the user OKs):**
+- **Landing:** the "Get your hours back" section (`time.tsx`) is gone, along with its CTA, its price line and the `#time` links; the Uiverse button CSS went with it. The haircuts row is a scroll-snap slider (`haircut-slider.tsx`, arrows from 768px). Barber cards are 4:5, and the 6 demo Barber photos were re-cropped from the Unsplash originals (new Storage objects; old ones kept).
+- **Demo Services:** 7 added to `demo-shop` on the shared DB, each with an Unsplash photo: Taper fade, Burst fade, Textured crop, Buzz cut, Line up, Hot towel shave and Hair design. They are also in `seed.sql`, without photos, and credited in THIRD_PARTY_NOTICES.
+- **Reviews (real only, never seeded):**
+  - **Data:** migration `20261128100000_reviews.sql` is applied to dev. Module: `src/server/reviews/`. Rules: one review per Booking; only a past confirmed or arrived Booking; for up to 60 days after the visit; 1–5 stars; 280 characters at most.
+  - **Clients:** review from `/m/<token>`.
+  - **Owners:** Hide/Show on Profile.
+  - **Shop page:** a marquee on `/b/<slug>` above the footer once there are 4+ reviews, a static row below that.
+  - **Landing:** a marquee above the footer from demo-shop reviews, hidden until there are 3+.
+  - Built natively (no shadcn); the pasted component's SaaS testimonials were not used.
+- **Checks:** typecheck, lint, vitest 289 and the landing, review and profile-reviews e2e specs are green. QA passed on reviews (8/8) and on the landing (6/6).
+- **Open:** `authenticated` keeps the default TRUNCATE/REFERENCES/TRIGGER grants on every public table, reviews included (PostgREST can't truncate, so this is a project-wide cleanup). The marquee focus rings haven't been checked by eye with real reviews. The /m page skeleton has no review placeholder.
+
 **Start here next session:**
 1. **Step 5** (Offers).
 2. **After step 4:** update the landing's How it works (earnings, alert channel) and re-run `npm run landing:shots`.
