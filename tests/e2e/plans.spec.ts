@@ -4,6 +4,7 @@ import { config } from "dotenv";
 import { expect, test, type Page } from "@playwright/test";
 import { chooseBarber, chooseHaircut, confirmButton, pickFirstTime } from "./booking-helpers";
 import postgres from "postgres";
+import { CONTACT_IS_PLACEHOLDER } from "../../src/lib/i18n/legal";
 
 config({ path: ".env.local", quiet: true });
 
@@ -99,7 +100,7 @@ test("a Free Shop: no online payment on /b, Pro tags and the upgrade sheet in Pr
   await expect(sheet.getByText("Online card payments")).toBeVisible();
   await expect(sheet.getByText("Texts to Clients")).toBeVisible();
   await expect(sheet.getByText("Text alerts for Barbers")).toBeVisible();
-  await expect(sheet.getByRole("link", { name: "Talk to us" })).toHaveAttribute("href", "/login?mode=signup");
+  await expect(sheet.getByRole("link", { name: "Talk to us" })).toHaveCount(CONTACT_IS_PLACEHOLDER ? 0 : 1);
   expect(await axe(page)).toEqual([]);
   await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
@@ -116,7 +117,7 @@ test("a Free Shop: no online payment on /b, Pro tags and the upgrade sheet in Pr
   await page.getByRole("button", { name: /^Mensajes a clientes/ }).click();
   const es = page.getByRole("dialog", { name: "Pídenos el plan Pro" });
   await expect(es.getByText("Pro cuesta $50 al mes.")).toBeVisible();
-  await expect(es.getByRole("link", { name: "Habla con nosotros" })).toHaveAttribute("href", "/login?mode=signup");
+  await expect(es.getByRole("link", { name: "Habla con nosotros" })).toHaveCount(CONTACT_IS_PLACEHOLDER ? 0 : 1);
   await es.getByRole("button", { name: "Cerrar" }).click();
   await expect(es).toBeHidden();
   await context.addCookies([{ name: "lang", value: "en", url: "http://localhost:3000" }]);

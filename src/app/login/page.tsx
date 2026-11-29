@@ -6,6 +6,7 @@ import { Velaris } from "@/components/ui/velaris";
 import { LanguageToggle } from "@/components/language-toggle";
 import { HtmlLang } from "@/app/_landing/html-lang";
 import { getDictionary } from "@/lib/i18n/server";
+import { SIGNUP_OPEN } from "@/lib/signup";
 import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Log in" };
@@ -52,7 +53,7 @@ async function Toggle() {
 
 async function Login({ searchParams }: Pick<PageProps<"/login">, "searchParams">) {
   const [{ locale }, params] = await Promise.all([getDictionary(), searchParams]);
-  const mode = params.mode === "signup" ? "signup" : "login";
+  const mode = SIGNUP_OPEN && params.mode === "signup" ? "signup" : "login";
   const error = typeof params.error === "string" ? params.error : undefined;
-  return <LoginForm locale={locale} initialMode={mode} error={error} />;
+  return <LoginForm locale={locale} initialMode={mode} error={error} next={typeof params.next === "string" ? params.next : undefined} />;
 }

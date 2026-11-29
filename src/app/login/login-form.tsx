@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useActionState, useEffect, useState, type ComponentType } from "react";
 import type { Turnstile as TurnstileWidget } from "@/components/turnstile";
+import { SIGNUP_OPEN } from "@/lib/signup";
 import { dictionaries, type Locale } from "@/lib/i18n/dictionaries";
 import { continueWithGoogle, sendMagicLink, type AuthMode, type LoginState } from "./actions";
 
@@ -59,10 +60,10 @@ function GoogleButton({ label }: { label: string }) {
   );
 }
 
-export function LoginForm({ locale, initialMode, error }: { locale: Locale; initialMode: AuthMode; error?: string }) {
+export function LoginForm({ locale, initialMode, error, next }: { locale: Locale; initialMode: AuthMode; error?: string; next?: string }) {
   const t = dictionaries[locale];
   const a = t.auth;
-  const [mode, setMode] = useState<AuthMode>(initialMode);
+  const [mode, setMode] = useState<AuthMode>(SIGNUP_OPEN ? initialMode : "login");
   const [state, action, pending] = useActionState<LoginState, FormData>(sendMagicLink, { status: "idle" });
   const [token, setToken] = useState<string | null>(null);
   // The bot check guards only sign-up by email; it loads when that tab is open.
@@ -92,6 +93,7 @@ export function LoginForm({ locale, initialMode, error }: { locale: Locale; init
     // data-mode drives the sliding thumb; the content entering from the side of the tab picked
     // (--swap-from) comes from it too (globals.css → "Auth switch").
     <div data-mode={mode} className="lead-card relative rounded-2xl p-6 sm:p-8">
+      {SIGNUP_OPEN && (
       <div role="group" aria-label={a.tabsLabel} className="relative grid grid-cols-2 rounded-full border border-white/10 bg-background p-1">
         <span aria-hidden="true" className="auth-thumb absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/2)] rounded-full bg-raised shadow-[inset_0_1px_0_rgb(255_255_255/0.08)]" />
         {(["login", "signup"] as const).map((m) => (
@@ -106,6 +108,7 @@ export function LoginForm({ locale, initialMode, error }: { locale: Locale; init
           </button>
         ))}
       </div>
+      )}
 
       <div key={`head-${mode}`} className={`mt-8 flex flex-col gap-2 ${swap}`}>
         <h1 className="text-balance text-[1.875rem] font-semibold leading-[1.1] tracking-[-0.03em] sm:text-4xl">{a.title[mode]}</h1>
@@ -115,19 +118,24 @@ export function LoginForm({ locale, initialMode, error }: { locale: Locale; init
       <div className="mt-8 flex flex-col gap-4">
         {error && <Notice role="alert">{error === "google" ? a.googleError : a.linkError}</Notice>}
 
-        <GoogleButton label={a.google} />
+        {SIGNUP_OPEN && (
+          <>
+            <GoogleButton label={a.google} />
 
-        <div className="flex items-center gap-4 text-[13px] text-muted-foreground" aria-hidden="true">
-          <span className="h-px flex-1 bg-white/10" />
-          {a.or}
-          <span className="h-px flex-1 bg-white/10" />
-        </div>
+            <div className="flex items-center gap-4 text-[13px] text-muted-foreground" aria-hidden="true">
+              <span className="h-px flex-1 bg-white/10" />
+              {a.or}
+              <span className="h-px flex-1 bg-white/10" />
+            </div>
+          </>
+        )}
 
         {state.status === "sent" ? (
           <Notice role="status">{a.sent[mode]}</Notice>
         ) : (
           <form action={action} className="flex flex-col gap-4">
             <input type="hidden" name="mode" value={mode} />
+            {next && <input type="hidden" name="next" value={next} />}
             <input type="hidden" name="turnstileToken" value={token ?? ""} />
             <label className="flex flex-col gap-1.5">
               <span className="text-sm font-medium text-foreground">{t.email}</span>
@@ -150,12 +158,12 @@ export function LoginForm({ locale, initialMode, error }: { locale: Locale; init
         )}
       </div>
 
-      <p key={`switch-${mode}`} className={`mt-8 text-center text-sm text-muted-foreground ${swap} [--swap-i:3]`}>
+      {SIGNUP_OPEN && <p key={`switch-${mode}`} className={`mt-8 text-center text-sm text-muted-foreground ${swap} [--swap-i:3]`}>
         {a.switchTo[other]}{" "}
         <button type="button" onClick={() => pick(other)} className={`rounded-sm font-medium text-foreground underline decoration-white/30 underline-offset-4 transition-colors hover:decoration-white ${focusRing}`}>
           {a.tabs[other]}
         </button>
-      </p>
+      </p>}
       {mode === "signup" && (
         <p className={`mt-4 text-center text-[13px] leading-relaxed text-muted-foreground ${swap} [--swap-i:4]`}>
           {a.terms}{" "}

@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { normalizePhone } from "@/lib/phone";
 import { createClient } from "@/lib/supabase/server";
 import { isBookingError } from "@/server/booking-engine";
+import { SIGNUP_OPEN } from "@/lib/signup";
 import { signup } from "@/server/engine";
 import { leads } from "@/server/senders";
 import { verifyTurnstile } from "@/server/turnstile";
@@ -28,11 +29,12 @@ function cents(raw: string): number | null {
  * Safe to send twice: the engine returns the Shop already made for this login.
  */
 export async function createMyShop(_prev: SetupState, formData: FormData): Promise<SetupState> {
+  if (!SIGNUP_OPEN) redirect("/login");
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) redirect("/login?mode=signup");
+  if (!user) redirect("/login");
 
   const shopName = text(formData.get("shopName"));
   const ownerName = text(formData.get("ownerName"));

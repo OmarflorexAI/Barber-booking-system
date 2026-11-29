@@ -6,6 +6,7 @@ import { HtmlLang } from "@/app/_landing/html-lang";
 import { getStaff } from "@/app/app/_shell/staff";
 import { Wordmark } from "@/components/brand/logo";
 import { LanguageToggle } from "@/components/language-toggle";
+import { SIGNUP_OPEN } from "@/lib/signup";
 import { getDictionary } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import { SetupForm } from "./setup-form";
@@ -50,8 +51,10 @@ async function Toggle() {
 }
 
 async function Setup() {
+  // Sign-up is closed: we create each Shop for the Owner. The form below stays for later.
+  if (!SIGNUP_OPEN) redirect("/login");
   const staff = await getStaff();
-  if (!staff) redirect("/login?mode=signup");
+  if (!staff) redirect("/login");
   if (staff.membership || staff.retiredBarber) redirect("/app/day");
 
   const [{ locale }, supabase] = await Promise.all([getDictionary(), createClient()]);

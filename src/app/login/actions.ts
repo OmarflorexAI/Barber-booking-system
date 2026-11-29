@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { SIGNUP_OPEN } from "@/lib/signup";
 import { createClient } from "@/lib/supabase/server";
 import { verifyTurnstile } from "@/server/turnstile";
 
@@ -10,13 +11,14 @@ export type AuthMode = "login" | "signup";
 export type LoginState = { status: "idle" | "sent" | "error"; message?: string };
 
 /** Where Supabase sends people back to. It must be on Supabase's redirect allow list. */
-async function callbackUrl(): Promise<string> {
+async function callbackUrl(next?: string | null): Promise<string> {
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host");
   const proto = h.get("x-forwarded-proto") ?? (host?.startsWith("localhost") ? "http" : "https");
   const origin = host ? `${proto}://${host}` : (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000");
-  // /app/day sends a login with no Shop on to /setup.
-  return `${origin}/auth/callback?next=/app/day`;
+  // No default `next`: the callback decides where a plain sign-in lands. Only an explicit, same-site path is passed on.
+  const safe = next && next.startsWith("/") && !next.startsWith("//") ? `?next=${encodeURIComponent(next)}` : "";
+  return `${origin}/auth/callback${safe}`;
 }
 
 /**
@@ -27,7 +29,7 @@ async function callbackUrl(): Promise<string> {
  *   signing up with an email that already has an account just signs that account in.
  */
 export async function sendMagicLink(_prev: LoginState, formData: FormData): Promise<LoginState> {
-  const mode: AuthMode = formData.get("mode") === "signup" ? "signup" : "login";
+  const mode: AuthMode = SIGNUP_OPEN && formData.get("mode") === "signup" ? "signup" : "login";
   const email = z.email().safeParse(String(formData.get("email") ?? "").trim().toLowerCase());
   if (!email.success) return { status: "error", message: "INVALID_EMAIL" };
 
@@ -41,7 +43,7 @@ export async function sendMagicLink(_prev: LoginState, formData: FormData): Prom
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithOtp({
     email: email.data,
-    options: { shouldCreateUser: mode === "signup", emailRedirectTo: await callbackUrl() },
+    options: { shouldCreateUser: mode === "signup", emailRedirectTo: await callbackUrl(String(formData.get("next") ?? "") || null) },
   });
   if (error && error.status !== 422 && error.status !== 400) {
     console.error("[auth] email link failed", error.status, error.message);
@@ -55,6 +57,8 @@ export async function sendMagicLink(_prev: LoginState, formData: FormData): Prom
  * login that already has it). Supabase sends the person back to /auth/callback with a code.
  */
 export async function continueWithGoogle(): Promise<void> {
+  // Google would create a login for any account: refused while sign-up is closed.
+  if (!SIGNUP_OPEN) redirect("/login");
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: "google",

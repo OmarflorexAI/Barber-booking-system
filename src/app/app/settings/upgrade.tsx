@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { CONTACT_EMAIL, CONTACT_IS_PLACEHOLDER } from "@/lib/i18n/legal";
 import { dictionaries, type Locale } from "@/lib/i18n/dictionaries";
 
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
@@ -104,9 +105,12 @@ export function UpgradeSheet({ locale, open, onClose }: { locale: Locale; open: 
           </p>
           <p className="leading-relaxed text-muted">{s.how}</p>
 
-          <a href="/login?mode=signup" className="btn-primary w-full">
-            {s.talk}
-          </a>
+          {/* Sign-up is closed: the Owner writes to us. No address yet means no button, only the text above. */}
+          {!CONTACT_IS_PLACEHOLDER && (
+            <a href={`mailto:${CONTACT_EMAIL}`} className="btn-primary w-full">
+              {s.talk}
+            </a>
+          )}
         </div>
       )}
     </dialog>
