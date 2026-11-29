@@ -22,5 +22,5 @@ export async function proxy(request: NextRequest) {
 // Only signed-in areas need the session refresh. The public booking pages
 // (/b/..., /m/...) and the static landing skip it so they load as fast as possible.
 export const config = {
-  matcher: ["/app/:path*", "/login", "/setup", "/auth/:path*"],
+  matcher: ["/app/:path*", "/admin/:path*", "/login", "/setup", "/auth/:path*"],
 };

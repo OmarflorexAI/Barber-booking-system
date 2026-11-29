@@ -92,19 +92,18 @@ export const getShellContext = cache(async () => {
 /**
  * Where a person lands after signing in (DESIGN.md → "Navigation per role"):
  * Owner → Today (/app/day), an Owner who is also a Platform admin → /app/day.
- * A Platform admin with no Shop belongs on /admin, which isn't built yet (mission U4), so
- * they land on /app/day for now, where the shell shows them the link to /admin.
+ * A Platform admin with no Shop → /admin (the Shops list).
  */
 export function landingPath(staff: Staff | null): string {
-  if (staff && !staff.membership && staff.isPlatformAdmin) return "/app/day"; // U4: "/admin"
+  if (staff && !staff.membership && staff.isPlatformAdmin) return "/admin";
   return "/app/day";
 }
 
 /**
- * Whether /admin exists yet (mission U4). Until it does, every link to it stays hidden: the
- * sidebar row, the Settings row and the no-Shop screen's button. Flip to true with U4.
+ * Whether /admin exists (mission U4, built 2026-11-28). It shows the links to it: the sidebar
+ * row, the Settings row and the no-Shop screen's button, for Platform admins only.
  */
-export const ADMIN_PANEL_READY = false;
+export const ADMIN_PANEL_READY = true;
 
 /**
  * The tabs (phone) and sidebar items (desktop): the Owner's five, in order (PRD: simplified
