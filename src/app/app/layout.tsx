@@ -3,7 +3,12 @@ import { Suspense } from "react";
 import { StaffShell } from "./_shell/shell";
 import { ShellSkeleton } from "./_shell/skeleton";
 
-export const metadata: Metadata = { robots: { index: false } };
+export const metadata: Metadata = {
+  robots: { index: false },
+  // iOS "Add to Home Screen": the icon, the name under it, and no Safari bars when opened.
+  icons: { apple: "/icons/apple-touch-icon.png" },
+  appleWebApp: { capable: true, title: "Barber Master", statusBarStyle: "black-translucent" },
+};
 
 /**
  * The staff app's frame. Who is signed in (cookies) is request data, so the shell renders

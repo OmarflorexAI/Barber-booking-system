@@ -1,6 +1,7 @@
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { landingPath, loadStaff } from "@/app/app/_shell/staff";
+import { takeFirstRun } from "@/app/app/welcome/first-run";
 import { createClient } from "@/lib/supabase/server";
 
 /**
@@ -26,6 +27,9 @@ export async function GET(request: NextRequest) {
       : { error: new Error("missing code") };
 
   if (error) return NextResponse.redirect(new URL("/login?error=link", url.origin));
-  const target = safeNext ?? landingPath(await loadStaff(supabase));
+  const staff = await loadStaff(supabase);
+  // An Owner's first sign-in (no explicit destination) starts on the welcome checklist, once.
+  const firstRun = !safeNext && staff?.membership ? await takeFirstRun(staff.userId) : false;
+  const target = safeNext ?? (firstRun ? "/app/welcome" : landingPath(staff));
   return NextResponse.redirect(new URL(target, url.origin));
 }
