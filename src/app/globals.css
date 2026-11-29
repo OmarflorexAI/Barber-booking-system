@@ -4284,9 +4284,11 @@ body:has(.landing) {
 .landing .lx-rv-reverse .lx-rv-track {
   animation-direction: reverse;
 }
-.landing .lx-rv:hover .lx-rv-track,
-.landing .lx-rv:focus-within .lx-rv-track,
-.landing .lx-rv-view:focus .lx-rv-track {
+/* Hovering a row pauses that row. A click doesn't pause anything; keyboard focus still does,
+   so people who can't hover have a way to stop it. */
+.landing .lx-rv-view:hover .lx-rv-track,
+.landing .lx-rv-view:focus-visible .lx-rv-track,
+.landing .lx-rv-view:has(:focus-visible) .lx-rv-track {
   animation-play-state: paused;
 }
 /* The ring sits inside the box: the edge mask would clip an outside outline. */
