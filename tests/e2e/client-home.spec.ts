@@ -10,7 +10,7 @@ const HOME = "/b/demo-shop";
 test("the main button opens booking with any available barber", async ({ page }) => {
   await page.goto(HOME);
   await expect(page.getByRole("heading", { level: 1, name: "Fresh Cuts Barbershop" })).toBeVisible();
-  await page.getByRole("link", { name: "Book your cut" }).click();
+  await page.getByRole("link", { name: "Book now" }).first().click();
   await expect(page).toHaveURL(/\/b\/demo-shop\/book\?barber=any$/);
   await expect(page.getByRole("region", { name: "Barber" })).toContainText("Any available barber");
   // No haircut yet: the list is open and the times wait for one.
@@ -57,4 +57,40 @@ test("unknown ids are ignored", async ({ page }) => {
   await page.goto(`${HOME}/book?barber=nope&service=nope`);
   await expect(page.getByRole("region", { name: "Barber" })).toContainText("Any available barber");
   await expect(page.getByRole("list", { name: "Choose a haircut" })).toBeVisible();
+});
+
+test("the shop site: hero Book button, Visit section, labeled sample reviews, no login or navbar", async ({ page }) => {
+  await page.goto(HOME);
+  const hero = page.locator("#shop-hero");
+  await expect(hero.getByRole("link", { name: "Book now" })).toHaveAttribute("href", /\/book\?barber=any$/);
+  await expect(hero).toContainText(/Next free time: /);
+
+  const visit = page.getByRole("region", { name: "Visit us" });
+  await expect(visit.getByRole("heading", { name: "Hours" })).toBeVisible();
+  await expect(visit.getByRole("link", { name: /Get directions/ })).toHaveAttribute("href", /google\.com\/maps\/search\/\?api=1&query=/);
+  await expect(visit.getByRole("link", { name: /^Call / })).toHaveAttribute("href", /^tel:/);
+
+  // The demo shop has fewer than three real reviews: the samples say so.
+  await expect(page.getByText("Sample reviews", { exact: true })).toBeVisible();
+
+  // No login link and no navbar anywhere; the footer carries the legal links and the credit.
+  await expect(page.locator('a[href^="/login"]')).toHaveCount(0);
+  await expect(page.getByRole("banner")).toHaveCount(0);
+  const footer = page.getByRole("contentinfo");
+  await expect(footer.getByRole("link", { name: "Privacy" })).toBeVisible();
+  await expect(footer.getByText("Powered by")).toBeVisible();
+
+  // Spanish: the same page, translated.
+  await page.getByRole("button", { name: "Español" }).click();
+  await expect(hero.getByRole("link", { name: "Reservar ahora" })).toBeVisible();
+  await expect(page.getByText("Reseñas de ejemplo", { exact: true })).toBeVisible();
+});
+
+test("the phone Book bar appears once the hero is gone", async ({ page }) => {
+  await page.goto(HOME);
+  const bar = page.locator(".sh-sticky");
+  await expect(bar).not.toHaveAttribute("data-show", "");
+  await page.locator("#visit").scrollIntoViewIfNeeded();
+  await expect(bar).toHaveAttribute("data-show", "");
+  await expect(bar.getByRole("link", { name: "Book now" })).toBeVisible();
 });

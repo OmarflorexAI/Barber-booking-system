@@ -1,96 +1,107 @@
 import Image from "next/image";
 import type { Dictionary, Locale } from "@/lib/i18n/dictionaries";
 import type { PublicReview } from "@/server/reviews";
+import { Container } from "@/app/_landing/ui";
+
+/** What a card shows. Real reviews and the sample ones both become this. */
+type CardData = { id: string; name: string; sub: string; rating: number; body: string; photoUrl: string | null };
+
+const MIN_REVIEWS = 3;
+/** A track needs at least this many cards per copy so the loop never shows a gap on wide screens. */
+const MIN_PER_COPY = 6;
 
 /**
- * A Shop's real reviews on its Client home, just above the footer. Server component, CSS only.
- * Four or more reviews scroll as a slow marquee (the list is rendered twice, the copy aria-hidden,
- * and the track slides by exactly one copy, so the loop has no seam); it pauses on hover, focus
- * and touch. Fewer than four, or reduced motion, show a plain scroll-snap row (.c-reviews-static).
- * Renders nothing without reviews. Stars use the ink color, never barber red.
+ * The shop's reviews as the landing's marquee: two rows drifting in opposite directions (CSS
+ * transform only; pauses on hover or focus; static and scrollable under reduced motion).
+ * Fewer than three real reviews: clearly labeled sample reviews instead, so nobody reads them as
+ * real. The samples name no Barber or haircut, since they are not about this shop.
  */
-const MARQUEE_MIN = 4;
-const AVERAGE_MIN = 5;
-const intl = (l: Locale) => (l === "es" ? "es-US" : "en-US");
+export function ShopReviews({ reviews, t, locale }: { reviews: PublicReview[]; t: Dictionary; locale: Locale }) {
+  const s = t.site;
+  const isSample = reviews.length < MIN_REVIEWS;
+  const list: CardData[] = isSample
+    ? s.sampleReviews.map((r, i) => ({ id: `sample-${i}`, name: r.name, sub: s.sampleSub, rating: r.rating, body: r.body, photoUrl: null }))
+    : reviews.map((r) => ({
+        id: r.id,
+        name: r.authorName?.trim() || t.home.reviewClient,
+        sub: t.home.reviewWith(r.barberName, r.serviceName[locale] || r.serviceName.en),
+        rating: r.rating,
+        body: r.body,
+        photoUrl: r.barberPhotoUrl,
+      }));
 
-export function ShopReviews({ reviews, t, locale, tz }: { reviews: PublicReview[]; t: Dictionary; locale: Locale; tz: string }) {
-  if (reviews.length === 0) return null;
-  const moving = reviews.length >= MARQUEE_MIN;
-  const average = reviews.length >= AVERAGE_MIN ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length : null;
-  const month = new Intl.DateTimeFormat(intl(locale), { month: "short", year: "numeric", timeZone: tz });
-  const avgText = average === null ? "" : new Intl.NumberFormat(intl(locale), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(average);
-
-  const cards = (hidden: boolean) =>
-    reviews.map((r) => (
-      <li key={`${hidden ? "copy-" : ""}${r.id}`} aria-hidden={hidden || undefined} className="c-review-item">
-        <ReviewCard review={r} t={t} locale={locale} when={month.format(r.createdAt)} />
-      </li>
-    ));
+  const half = Math.ceil(list.length / 2);
+  const first = isSample ? list.slice(0, half) : list;
+  const second = isSample ? list.slice(half) : [...list].reverse();
+  const copies = Math.max(1, Math.ceil(MIN_PER_COPY / Math.min(first.length, second.length || first.length)));
 
   return (
-    <section aria-labelledby="home-reviews" className="c-home-wide pt-10">
-      <h2 id="home-reviews" className="c-home-h2">
-        {t.home.reviewsTitle}
-      </h2>
-      {average !== null && (
-        <p className="mt-3 text-center text-sm text-muted tabular-nums">{t.home.reviewsAverage(avgText, reviews.length)}</p>
-      )}
-      <div
-        className={`c-reviews -mx-4 mt-5 lg:mx-0 ${moving ? "" : "c-reviews-static"}`}
-        style={{ "--n": reviews.length } as React.CSSProperties}
-        {...(moving ? { tabIndex: 0, role: "region", "aria-label": t.home.reviewsRegion } : {})}
-      >
-        <ul className="c-reviews-track">
-          {cards(false)}
-          {moving && cards(true)}
-        </ul>
+    <section id="reviews" aria-labelledby="reviews-title" className="scroll-mt-4 py-[calc(40px+6vh)]">
+      <Container>
+        <div className="mx-auto max-w-2xl text-center">
+          {isSample && <p className="lx-rv-badge mx-auto mb-4 w-fit rounded-full px-3 py-1 text-xs font-medium">{s.sampleBadge}</p>}
+          <h2 id="reviews-title" className="lx-h2">
+            {t.home.reviewsTitle}
+          </h2>
+          {isSample && <p className="mt-4 text-pretty text-base leading-relaxed text-muted-foreground">{s.sampleNote}</p>}
+        </div>
+      </Container>
+      <div className="lx-rv mt-10 flex flex-col gap-4">
+        <Row list={first} copies={copies} t={t} />
+        <Row list={second.length ? second : first} copies={copies} t={t} reverse hidden={!isSample} />
       </div>
     </section>
   );
 }
 
-function ReviewCard({ review: r, t, locale, when }: { review: PublicReview; t: Dictionary; locale: Locale; when: string }) {
-  const service = locale === "es" ? r.serviceName.es : r.serviceName.en;
-  const author = r.authorName ?? t.home.reviewClient;
+/** One marquee row: the track holds two identical groups, and it slides by exactly one group. */
+function Row({ list, copies, reverse, hidden, t }: { list: CardData[]; copies: number; reverse?: boolean; hidden?: boolean; t: Dictionary }) {
+  const group = (copy: number, fake: boolean) => (
+    <ul key={copy} className="flex shrink-0 gap-4 pr-4" aria-hidden={fake || undefined}>
+      {Array.from({ length: copies }, (_, c) => list.map((r) => <Card key={`${c}-${r.id}`} r={r} t={t} />))}
+    </ul>
+  );
   return (
-    <article className="c-card c-review flex h-full flex-col gap-3 p-4">
-      <div className="flex items-center gap-3">
-        <span className="c-photo relative size-11 shrink-0 rounded-full">
-          {r.barberPhotoUrl ? (
-            <Image src={r.barberPhotoUrl} alt="" fill sizes="44px" quality={80} className="object-cover" />
-          ) : (
-            <span aria-hidden="true" className="c-home-initials flex size-full items-center justify-center text-sm font-semibold">
-              {initials(r.barberName)}
-            </span>
-          )}
-        </span>
-        <div className="min-w-0">
-          <p className="truncate text-[0.9375rem] leading-tight font-semibold">{author}</p>
-          <p className="mt-1 flex items-center gap-2 text-xs text-muted">
-            <Stars rating={r.rating} label={t.home.reviewStars(r.rating)} />
-            <span className="tabular-nums">{when}</span>
-          </p>
-        </div>
+    <div
+      className={`lx-rv-view ${reverse ? "lx-rv-reverse" : ""}`}
+      aria-hidden={hidden || undefined}
+      tabIndex={hidden ? undefined : 0}
+      role={hidden ? undefined : "region"}
+      aria-label={hidden ? undefined : t.home.reviewsRegion}
+    >
+      <div className="lx-rv-track" style={{ ["--duration" as string]: `${Math.max(40, list.length * copies * 7)}s` }}>
+        {group(0, false)}
+        <span className="lx-rv-dup flex">{group(1, true)}</span>
       </div>
-      <p className="line-clamp-3 text-[0.9375rem] leading-relaxed text-pretty">{r.body}</p>
-      <p className="mt-auto truncate text-xs text-muted">{t.home.reviewWith(r.barberName, service)}</p>
-    </article>
+    </div>
   );
 }
 
-function Stars({ rating, label }: { rating: number; label: string }) {
+function Card({ r, t }: { r: CardData; t: Dictionary }) {
   return (
-    <span role="img" aria-label={label} className="flex gap-px text-ink">
-      {[1, 2, 3, 4, 5].map((i) => (
-        <svg key={i} aria-hidden="true" viewBox="0 0 24 24" className="size-3.5" style={{ opacity: i <= rating ? 1 : 0.22 }}>
-          <path fill="currentColor" d="m12 2.8 2.84 5.76 6.36.92-4.6 4.48 1.08 6.34L12 17.3l-5.68 2.99 1.08-6.34-4.6-4.48 6.36-.92L12 2.8Z" />
-        </svg>
-      ))}
-    </span>
+    <li className="lx-card flex w-64 shrink-0 flex-col gap-3 p-4 sm:w-72">
+      <div className="flex items-center gap-2.5">
+        <span className="lx-initials relative grid size-8 shrink-0 place-items-center overflow-hidden rounded-full text-[0.7rem] font-medium">
+          {r.photoUrl ? <Image src={r.photoUrl} alt="" width={32} height={32} className="size-8 object-cover" /> : <span aria-hidden>{initials(r.name)}</span>}
+        </span>
+        <div className="min-w-0 text-left">
+          <p className="truncate text-sm font-medium leading-tight">{r.name}</p>
+          <p className="truncate text-xs leading-tight text-muted-foreground">{r.sub}</p>
+        </div>
+      </div>
+      <div className="flex items-center gap-1" role="img" aria-label={t.home.reviewStars(r.rating)}>
+        {[1, 2, 3, 4, 5].map((n) => (
+          <svg key={n} viewBox="0 0 20 20" width="14" height="14" aria-hidden className={n <= r.rating ? "text-foreground" : "text-border"}>
+            <path d="M10 1.8l2.4 5.2 5.7.6-4.2 3.9 1.2 5.6L10 14.2l-5.1 2.9 1.2-5.6L1.9 7.6l5.7-.6z" fill="currentColor" />
+          </svg>
+        ))}
+      </div>
+      <p className="line-clamp-3 text-sm leading-relaxed text-foreground">{r.body}</p>
+    </li>
   );
 }
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
-  return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? (parts[parts.length - 1][0] ?? "") : "")).toUpperCase();
+  return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? (parts[parts.length - 1]?.[0] ?? "") : "")).toUpperCase();
 }

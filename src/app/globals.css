@@ -4255,3 +4255,65 @@ body:has(.landing) {
     display: none;
   }
 }
+
+/*
+ * The shop's site (/b/<shopSlug>, b/[shopSlug]/home.tsx): it wears the landing's near-black theme
+ * (.landing) and adds only what is the shop's own. The preset accent (data-accent, the lighter
+ * on-dark values) paints the Book buttons (.sh-btn); barber red stays for the live dot.
+ * .sh-lang is the EN/ES switch floating over the hero; .sh-sticky is the phone Book bar that
+ * slides up (transform + opacity only) once the hero has scrolled away.
+ */
+.sh-site { --sh-accent: oklch(72% 0.16 25); }
+.sh-site[data-accent="blue"] { --sh-accent: oklch(74% 0.12 255); }
+.sh-site[data-accent="gold"] { --sh-accent: oklch(82% 0.13 85); }
+.sh-site[data-accent="emerald"] { --sh-accent: oklch(76% 0.14 160); }
+.sh-site[data-accent="violet"] { --sh-accent: oklch(74% 0.14 295); }
+.sh-site[data-accent="orange"] { --sh-accent: oklch(77% 0.14 55); }
+.sh-site[data-accent="teal"] { --sh-accent: oklch(77% 0.11 195); }
+.sh-site[data-accent="rose"] { --sh-accent: oklch(74% 0.15 5); }
+.sh-site .sh-btn {
+  background-color: var(--sh-accent);
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.22), rgb(255 255 255 / 0) 60%);
+  color: oklch(16% 0.01 260);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.4),
+    0 1px 2px rgb(0 0 0 / 0.6),
+    0 8px 18px -8px rgb(0 0 0 / 0.7);
+  transition: translate 0.2s cubic-bezier(0.2, 0, 0, 1);
+}
+@media (hover: hover) {
+  .sh-site .sh-btn:hover { translate: 0 -1px; }
+}
+.sh-site .sh-btn:active { translate: 0 0; }
+.sh-site .sh-btn:focus-visible {
+  outline: 2px solid var(--l-fg);
+  outline-offset: 3px;
+}
+.sh-site .sh-lang {
+  min-height: 2.75rem;
+  padding-inline: 1rem;
+  border: 1px solid rgb(255 255 255 / 0.28);
+  background: rgb(0 0 0 / 0.38);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  color: #fff;
+}
+.sh-site .sh-lang:hover { border-color: rgb(255 255 255 / 0.5); color: #fff; }
+.sh-site .sh-lang:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.sh-site .sh-sticky {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 30;
+  padding: 0.75rem 1rem max(0.75rem, env(safe-area-inset-bottom));
+  background: linear-gradient(to top, rgb(0 0 0 / 0.85), rgb(0 0 0 / 0));
+  pointer-events: none;
+  opacity: 0;
+  translate: 0 1rem;
+  transition: opacity 0.3s cubic-bezier(0.16, 1, 0.3, 1), translate 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.sh-site .sh-sticky[data-show] { opacity: 1; translate: 0 0; pointer-events: auto; }
+.sh-site .sh-sticky > a { pointer-events: inherit; }
+@media (prefers-reduced-motion: reduce) {
+  .sh-site .sh-btn, .sh-site .sh-sticky { transition: none; }
+}
