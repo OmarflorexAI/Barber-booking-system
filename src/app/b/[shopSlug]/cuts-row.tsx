@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
-import { focusRing } from "@/app/_landing/ui";
+import { focusRing } from "./site-ui";
 
 /**
- * The shop site's haircut menu (copied from the landing's HaircutSlider, whose heading it drops: the section owns the h2) as a sideways scroll-snap row, on every width. Phones swipe; wider
- * screens also get previous/next buttons beside the title, disabled at either end, and a mouse
- * can drag the row. The row
+ * The shop site's haircut menu as a sideways scroll-snap row, on every width. The section's
+ * heading comes in as `head` and sits on the left of the top row; from 768px the previous/next
+ * buttons sit on its right, disabled at either end. Phones swipe; a mouse can drag the row. The row
  * fades out on whichever side still has tiles to show. Tabbing through the tiles scrolls each
  * one into view, so it works from the keyboard too. Under reduced motion the buttons jump
  * instead of gliding.
@@ -14,11 +14,13 @@ import { focusRing } from "@/app/_landing/ui";
  * The tiles come in as `<li>` children, rendered on the server.
  */
 export function CutsRow({
+  head,
   label,
   prevLabel,
   nextLabel,
   children,
 }: {
+  head?: ReactNode;
   label: string;
   prevLabel: string;
   nextLabel: string;
@@ -115,9 +117,10 @@ export function CutsRow({
   }
 
   return (
-    <div className="mt-6">
-      <div className="flex items-center justify-end gap-4">
-        <div className="hidden gap-2 md:flex">
+    <div>
+      <div className="flex items-end justify-between gap-6">
+        <div className="min-w-0">{head}</div>
+        <div className="hidden shrink-0 gap-2 md:flex">
           <ArrowButton label={prevLabel} disabled={atStart} onClick={() => page(-1)} dir="prev" />
           <ArrowButton label={nextLabel} disabled={atEnd} onClick={() => page(1)} dir="next" />
         </div>
@@ -133,7 +136,7 @@ export function CutsRow({
         onPointerCancel={endDrag}
         onClickCapture={onClickCapture}
         onDragStart={(e) => e.preventDefault()}
-        className="lx-row lx-cuts -mx-6 mt-4 flex snap-x snap-mandatory scroll-px-6 gap-3 overflow-x-auto px-6 pt-2 pb-8 lg:gap-4"
+        className="lx-row lx-cuts -mx-4 mt-6 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pt-2 pb-6 sm:-mx-6 sm:scroll-px-6 sm:px-6 lg:gap-4"
       >
         {children}
       </ul>

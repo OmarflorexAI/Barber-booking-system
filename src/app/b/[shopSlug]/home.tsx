@@ -1,8 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { CSSProperties } from "react";
-import { LiveDot } from "@/app/_landing/live-dot";
-import { Container, focusRing } from "@/app/_landing/ui";
 import { LanguageToggle } from "@/components/language-toggle";
 import {
   dictionaries,
@@ -15,9 +13,11 @@ import type { BookingEngine } from "@/server/booking-engine";
 import { addDays, toLocal } from "@/server/booking-engine/time";
 import type { PublicReview } from "@/server/reviews";
 import { CutsRow } from "./cuts-row";
+import { LiveDot } from "./live-dot";
 import { ShopReviews } from "./reviews";
 import { SiteFooter } from "./site-footer";
-import { todayWeekday, type WeekHours } from "./site-lib";
+import { todayWeekday, windowText, type WeekHours } from "./site-lib";
+import { Container, focusRing, SectionHead } from "./site-ui";
 import { StickyBook } from "./sticky-book";
 import { Visit } from "./visit";
 
@@ -33,11 +33,15 @@ const intl = (l: Locale) => (l === "es" ? "es-US" : "en-US");
 const delay = (ms: number) => ({ "--d": `${ms}ms` }) as CSSProperties;
 
 /**
- * The shop's site, /b/<shopSlug>: the template every shop shares, in the landing's design
- * language (near-black, full-bleed hero photo, photo cards, the draggable haircut row, the
- * reviews marquee). Order: hero, barbers, haircut menu, visit, reviews, footer. No navbar and no
- * login link; the only chrome is the EN/ES switch over the hero and, on phones, a Book bar once
- * the hero is gone. The shop's accent color paints the Book buttons (.sh-btn).
+ * The shop's site, /b/<shopSlug>: the template every shop shares, in the landing's near-black
+ * language. Order: hero, barbers, haircut menu, visit, reviews, footer. No navbar and no login
+ * link; the only chrome is the EN/ES switch over the hero and, on phones, a Book bar once the
+ * hero is gone. The shop's accent color paints the Book buttons (.sh-btn) and nothing else.
+ *
+ * The hero is composed like a poster: the photo carries the top, the name, tagline, Book button
+ * and three plain facts (next free time, today's hours, the address) sit on the lower edge, where
+ * the veil is darkest. Every section below opens with a left-aligned heading (SectionHead) on one
+ * spacing rhythm (.sh-section).
  */
 export function ClientHome({
   catalog,
@@ -58,6 +62,7 @@ export function ClientHome({
   const bookHref = `/b/${shop.slug}/book`;
   const canBook = services.length > 0 && barbers.length > 0;
   const today = todayWeekday(now, shop.timezone);
+  const todayHours = week.some(Boolean) ? (week[today] ?? null) : undefined;
   const soonest =
     barbers
       .map((b) => b.nextFreeAt)
@@ -74,7 +79,7 @@ export function ClientHome({
         <section
           id={HERO_ID}
           aria-labelledby="shop-title"
-          className="relative isolate flex min-h-[88svh] flex-col overflow-hidden bg-black md:min-h-[80vh]"
+          className="relative isolate flex min-h-[92svh] flex-col overflow-hidden bg-black md:min-h-[88vh]"
         >
           <Image
             src={shop.coverUrl ?? DEFAULT_COVER}
@@ -84,61 +89,46 @@ export function ClientHome({
             sizes="100vw"
             loading="eager"
             fetchPriority="high"
-            className="-z-20 object-cover object-center"
+            className="sh-hero-img -z-20 object-cover object-center"
           />
-          <div aria-hidden className="hero-veil absolute inset-0 -z-10" />
-          <div className="absolute top-[max(1rem,env(safe-area-inset-top))] right-4 z-10">
+          <div aria-hidden className="sh-hero-veil absolute inset-x-0 top-0 -bottom-px -z-10" />
+          <div className="absolute top-[max(1rem,env(safe-area-inset-top))] right-4 z-10 sm:right-6">
             <LanguageToggle
               locale={locale}
               label={t.otherLang}
               className="sh-lang"
             />
           </div>
-          <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col items-center justify-center px-6 pt-20 pb-16 text-center">
+          <Container className="flex flex-1 flex-col justify-end pt-28 pb-10 sm:pb-14 md:pb-20">
             {shop.logoUrl && (
               <Image
                 src={shop.logoUrl}
                 alt={t.shopLogo(shop.name)}
-                width={72}
-                height={72}
-                className="hero-rise mb-6 size-[4.5rem] rounded-2xl bg-black/40 object-contain p-1"
+                width={64}
+                height={64}
+                className="hero-rise mb-6 size-16 rounded-2xl bg-black/40 object-contain p-1"
               />
             )}
-            <h1
-              id="shop-title"
-              className="hero-rise max-w-[18ch] text-4xl leading-[1.06] font-medium tracking-[-0.035em] text-balance break-words text-white sm:text-5xl lg:max-w-[20ch] lg:text-7xl"
-            >
+            <h1 id="shop-title" className="sh-display hero-rise">
               {shop.name}
             </h1>
             <p
-              className="hero-rise mt-5 max-w-xl text-lg leading-relaxed text-pretty text-white"
+              className="hero-rise mt-4 max-w-[34ch] text-lg leading-snug text-pretty text-white/85 sm:text-xl"
               style={delay(80)}
             >
               {tagline}
             </p>
             {canBook ? (
-              <div
-                className="hero-rise mt-8 flex w-full flex-col items-center gap-4"
+              <Link
+                href={`${bookHref}?barber=any`}
+                className="sh-btn hero-rise mt-8 inline-flex min-h-14 w-full items-center justify-center rounded-full px-10 text-base font-semibold sm:w-auto sm:self-start"
                 style={delay(160)}
               >
-                <Link
-                  href={`${bookHref}?barber=any`}
-                  className="sh-btn inline-flex min-h-14 w-full max-w-xs items-center justify-center rounded-full px-8 text-base font-semibold"
-                >
-                  {s.bookNow}
-                </Link>
-                {soonest && (
-                  <p className="flex items-center gap-2.5 text-[0.9375rem] text-white tabular-nums">
-                    <LiveDot />
-                    {s.nextOpening(
-                      when(soonest, now, shop.timezone, locale, t),
-                    )}
-                  </p>
-                )}
-              </div>
+                {s.bookNow}
+              </Link>
             ) : (
               <div
-                className="hero-rise mt-8 flex flex-col items-center gap-4"
+                className="hero-rise mt-8 flex flex-col items-start gap-4"
                 style={delay(160)}
               >
                 <p className="max-w-sm text-base text-pretty text-white">
@@ -154,7 +144,32 @@ export function ClientHome({
                 )}
               </div>
             )}
-          </div>
+            {(soonest && canBook) || todayHours !== undefined || shop.address ? (
+              <ul
+                className="hero-rise sh-facts mt-7 flex flex-col gap-2.5 text-[0.9375rem] text-white/80 tabular-nums sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-6"
+                style={delay(240)}
+              >
+                {soonest && canBook && (
+                  <li className="flex items-center gap-2.5 font-medium text-white">
+                    <LiveDot />
+                    {s.nextOpening(when(soonest, now, shop.timezone, locale, t))}
+                  </li>
+                )}
+                {todayHours !== undefined && (
+                  <li className="flex items-center gap-2.5">
+                    <ClockGlyph />
+                    {todayHours ? s.hoursToday(windowText(todayHours, s.closed)) : s.closedToday}
+                  </li>
+                )}
+                {shop.address && (
+                  <li className="flex min-w-0 items-center gap-2.5">
+                    <PinGlyph />
+                    <span className="truncate">{shop.address}</span>
+                  </li>
+                )}
+              </ul>
+            ) : null}
+          </Container>
         </section>
 
         {canBook && (
@@ -162,18 +177,16 @@ export function ClientHome({
             <section
               id="barbers"
               aria-labelledby="barbers-title"
-              className="scroll-mt-4 pt-[calc(40px+6vh)]"
+              className="sh-section scroll-mt-4"
             >
               <Container>
-                <h2 id="barbers-title" className="lx-h2 text-center">
-                  {t.home.barbersTitle}
-                </h2>
+                <SectionHead id="barbers-title" title={t.home.barbersTitle} lede={s.barbersLede} />
                 {/* Phones: a row that scrolls inside itself (the page never scrolls sideways). Desktop: three across. */}
-                <ul className="lx-row -mx-6 mt-8 flex snap-x snap-mandatory scroll-px-6 gap-4 overflow-x-auto px-6 pt-1 pb-10 lg:mx-0 lg:grid lg:grid-cols-3 lg:overflow-visible lg:px-0">
+                <ul className="lx-row -mx-4 mt-8 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pt-1 pb-6 sm:-mx-6 sm:scroll-px-6 sm:px-6 lg:mx-0 lg:grid lg:grid-cols-3 lg:gap-5 lg:overflow-visible lg:px-0 lg:pb-1">
                   {barbers.map((b) => (
                     <li
                       key={b.id}
-                      className="flex w-[15.5rem] shrink-0 snap-start lg:w-auto"
+                      className="flex w-[16.5rem] shrink-0 snap-start lg:w-auto"
                     >
                       <BarberCard
                         barber={b}
@@ -192,13 +205,11 @@ export function ClientHome({
             <section
               id="haircuts"
               aria-labelledby="haircuts-title"
-              className="scroll-mt-4 pt-[calc(24px+4vh)]"
+              className="sh-section sh-section-tight scroll-mt-4"
             >
               <Container>
-                <h2 id="haircuts-title" className="lx-h2 text-center">
-                  {t.home.haircutsTitle}
-                </h2>
                 <CutsRow
+                  head={<SectionHead id="haircuts-title" title={t.home.haircutsTitle} lede={s.haircutsLede} />}
                   label={t.home.haircutsTitle}
                   prevLabel={s.haircutsPrev}
                   nextLabel={s.haircutsNext}
@@ -206,7 +217,7 @@ export function ClientHome({
                   {services.map((svc) => (
                     <li
                       key={svc.id}
-                      className="flex w-[10.5rem] shrink-0 snap-start sm:w-[12rem] lg:w-[calc((100%-4rem)/5)]"
+                      className="flex w-[11.5rem] shrink-0 snap-start sm:w-[13rem] lg:w-[calc((100%-4rem)/5)]"
                     >
                       <HaircutTile
                         service={svc}
@@ -227,23 +238,23 @@ export function ClientHome({
       </main>
       <SiteFooter
         shop={shop}
-        week={week}
         bookHref={bookHref}
         canBook={canBook}
         t={t}
-        locale={locale}
       />
       {canBook && (
         <StickyBook
           href={`${bookHref}?barber=any`}
           label={s.bookNow}
           heroId={HERO_ID}
+          footerId="site-footer"
         />
       )}
     </>
   );
 }
 
+/** A Barber: the photo, the name, specialties on one quiet line, when they're next free, and Book. */
 function BarberCard({
   barber,
   t,
@@ -262,49 +273,45 @@ function BarberCard({
   const specialties = barber.specialties.slice(0, 4);
   const free = availability(barber.nextFreeAt, now, tz, locale, t);
   return (
-    <article className="lx-card flex w-full flex-col overflow-hidden">
-      <div className="lx-photo relative aspect-[4/5]">
+    <article className="lx-card sh-card flex w-full flex-col overflow-hidden">
+      <div className="lx-photo relative aspect-[4/5] overflow-hidden">
         {barber.photoUrl ? (
           <Image
             src={barber.photoUrl}
             alt=""
             fill
             quality={85}
-            sizes="(min-width: 1024px) 20rem, 15.5rem"
-            className="object-cover"
+            sizes="(min-width: 1024px) 22rem, 16.5rem"
+            className="sh-zoom object-cover"
           />
         ) : (
           <span
             aria-hidden="true"
-            className="lx-initials absolute inset-0 grid place-items-center text-4xl font-semibold tracking-[-0.03em]"
+            className="lx-initials absolute inset-0 grid place-items-center text-5xl font-semibold tracking-[-0.03em]"
           >
             {initials(barber.displayName)}
           </span>
         )}
       </div>
-      <div className="flex flex-1 flex-col gap-3 p-4">
-        <h3 className="text-center text-[1.1875rem] leading-tight font-semibold tracking-[-0.02em] text-foreground">
+      <div className="flex flex-1 flex-col p-5">
+        <h3 className="text-[1.3125rem] leading-tight font-semibold tracking-[-0.02em] text-foreground">
           {barber.displayName}
         </h3>
         {specialties.length > 0 && (
-          <div className="flex flex-col items-start gap-2">
-            <span className="lx-pill">{t.specialties}</span>
-            <ul className="lx-list flex flex-col gap-1 text-sm leading-snug text-muted-foreground">
-              {specialties.map((sp) => (
-                <li key={sp}>{sp}</li>
-              ))}
-            </ul>
-          </div>
+          <p className="mt-1.5 text-[0.9375rem] leading-snug text-muted-foreground">
+            <span className="sr-only">{t.specialties}: </span>
+            {specialties.join(" · ")}
+          </p>
         )}
         <p
-          className={`mt-auto flex items-center gap-2 text-sm ${free.state === "today" ? "font-medium text-foreground" : "text-muted-foreground"}`}
+          className={`mt-4 mb-5 flex items-center gap-2 text-sm tabular-nums ${free.state === "today" ? "font-medium text-foreground" : "text-muted-foreground"}`}
         >
           <span aria-hidden="true" className="lx-dot" data-state={free.state} />
           {free.text}
         </p>
         <Link
           href={href}
-          className="sh-btn flex min-h-12 w-full items-center justify-center rounded-full px-5 text-[0.9375rem] font-semibold"
+          className="sh-btn mt-auto flex min-h-12 w-full items-center justify-center rounded-full px-5 text-[0.9375rem] font-semibold"
         >
           {t.bookWith(barber.displayName)}
         </Link>
@@ -313,7 +320,10 @@ function BarberCard({
   );
 }
 
-/** A haircut: photo with a glass label bar along the bottom, name first so the link reads as the haircut, then price and time. */
+/**
+ * A haircut on the menu: the photo, then the name and the price set under it on the card itself
+ * (not over the picture), so they read at full contrast. Name first so the link reads as the cut.
+ */
 function HaircutTile({
   service: s,
   t,
@@ -329,45 +339,65 @@ function HaircutTile({
   return (
     <Link
       href={href}
-      className={`lx-card lx-cut relative flex aspect-[4/5] w-full flex-col justify-end overflow-hidden ${focusRing}`}
+      className={`lx-card lx-cut sh-card flex w-full flex-col overflow-hidden ${focusRing}`}
     >
-      {s.photoUrl ? (
-        <span className="lx-photo absolute inset-0">
+      <span className="lx-photo relative block aspect-square overflow-hidden">
+        {s.photoUrl ? (
           <Image
             src={s.photoUrl}
             alt=""
             fill
             quality={85}
-            sizes="(min-width: 640px) 12rem, 10.5rem"
+            sizes="(min-width: 1024px) 13rem, (min-width: 640px) 13rem, 11.5rem"
             draggable={false}
             className="lx-cut-img object-cover"
           />
-        </span>
-      ) : (
-        <span aria-hidden="true" className="lx-initials absolute inset-0" />
-      )}
-      <span className="lx-cut-bar relative flex flex-col gap-0.5 px-3 py-2.5">
-        <span className="line-clamp-2 text-[0.9375rem] leading-tight font-semibold">
+        ) : (
+          <span aria-hidden="true" className="lx-initials absolute inset-0" />
+        )}
+      </span>
+      <span className="flex flex-1 flex-col gap-2 px-4 pt-3.5 pb-4">
+        <span className="line-clamp-2 text-base leading-snug font-semibold tracking-[-0.01em] text-foreground">
           {name}
         </span>
-        <span className="flex flex-wrap items-baseline gap-x-1.5 text-[0.8125rem] tabular-nums">
-          {s.pricesVary && <span className="lx-dim">{t.from}</span>}
-          <span className="font-semibold">{formatMoney(s.fromPriceCents)}</span>
+        <span className="mt-auto flex flex-wrap items-baseline gap-x-2 tabular-nums">
+          <span className="text-[1.0625rem] font-semibold text-foreground">
+            {s.pricesVary && (
+              <span className="mr-1 text-sm font-normal text-muted-foreground">{t.from}</span>
+            )}
+            {formatMoney(s.fromPriceCents)}
+          </span>
           {s.specialEndsAt && (
-            <s className="lx-dim">
+            <s className="text-sm text-muted-foreground">
               <span className="sr-only">{t.home.regularPrice} </span>
               {formatMoney(s.regularPriceCents)}
             </s>
           )}
-          <span className="lx-dim" aria-hidden="true">
-            ·
-          </span>
-          <span className="lx-dim">
+          <span className="text-sm text-muted-foreground">
             {s.durationMin} {t.min}
           </span>
         </span>
       </span>
     </Link>
+  );
+}
+
+const glyph = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true, className: "size-4 shrink-0 opacity-80" };
+
+function ClockGlyph() {
+  return (
+    <svg {...glyph}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5V12l3 2" />
+    </svg>
+  );
+}
+function PinGlyph() {
+  return (
+    <svg {...glyph}>
+      <path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z" />
+      <circle cx="12" cy="10" r="2.4" />
+    </svg>
   );
 }
 

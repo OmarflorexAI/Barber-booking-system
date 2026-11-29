@@ -4317,3 +4317,77 @@ body:has(.landing) {
 @media (prefers-reduced-motion: reduce) {
   .sh-site .sh-btn, .sh-site .sh-sticky { transition: none; }
 }
+/*
+ * Shop site composition: the poster hero (name, Book and the facts row on the lower edge, the
+ * photo carrying the top), one section rhythm, left-aligned section heads with a quiet lede, and
+ * the small gray tag (today's row in Hours, "Sample reviews"). The hero photo settles from a 4%
+ * zoom once on load (transform only); under reduced motion it is simply there.
+ */
+.sh-site .sh-hero-veil {
+  background:
+    linear-gradient(to bottom, rgb(0 0 0 / 0.5) 0%, rgb(0 0 0 / 0.12) 26%, rgb(0 0 0 / 0.28) 50%, rgb(0 0 0 / 0.82) 80%, var(--l-bg) 100%);
+}
+@media (min-width: 768px) {
+  .sh-site .sh-hero-veil {
+    background:
+      linear-gradient(90deg, rgb(0 0 0 / 0.55), rgb(0 0 0 / 0) 62%),
+      linear-gradient(to bottom, rgb(0 0 0 / 0.45) 0%, rgb(0 0 0 / 0.08) 28%, rgb(0 0 0 / 0.3) 55%, rgb(0 0 0 / 0.85) 86%, var(--l-bg) 100%);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sh-site .sh-hero-img { animation: sh-hero-settle 1.8s cubic-bezier(0.16, 1, 0.3, 1) both; }
+}
+@keyframes sh-hero-settle {
+  from { transform: scale(1.04); }
+}
+.sh-site .sh-display {
+  max-width: 14ch;
+  font-size: clamp(2.75rem, 8.5vw + 0.5rem, 5.75rem);
+  line-height: 0.98;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+  color: #fff;
+}
+/* Sections pad only their top, so two neighbours never stack two gaps; the last one pads its bottom. */
+.sh-site .sh-section { padding-top: clamp(3.5rem, 4vw + 2.25rem, 6.5rem); }
+.sh-site .sh-section:last-child { padding-bottom: clamp(3.5rem, 4vw + 2.25rem, 6.5rem); }
+.sh-site .sh-section-tight { padding-top: clamp(2rem, 2vw + 1.25rem, 3.5rem); }
+.sh-site .sh-h2 {
+  font-size: clamp(1.875rem, 3vw + 1rem, 2.75rem);
+  line-height: 1.05;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+  color: var(--l-fg);
+}
+.sh-site .sh-lede {
+  max-width: 46ch;
+  font-size: 1rem;
+  line-height: 1.5;
+  text-wrap: pretty;
+  color: var(--l-muted-fg);
+}
+.sh-site .sh-tag {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.5rem;
+  padding-inline: 0.625rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--l-fg);
+  background: oklch(28% 0.005 264);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+  white-space: nowrap;
+}
+.sh-site .sh-zoom { transition: scale 0.6s cubic-bezier(0.2, 0, 0, 1); }
+@media (hover: hover) {
+  .sh-site .sh-card:hover .sh-zoom { scale: 1.03; }
+}
+.sh-site ::selection { background: rgb(255 255 255 / 0.85); color: oklch(16% 0.01 260); }
+@media (prefers-reduced-motion: reduce) {
+  .sh-site .sh-zoom { transition: none; }
+}

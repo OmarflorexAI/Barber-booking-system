@@ -86,11 +86,13 @@ test("the shop site: hero Book button, Visit section, labeled sample reviews, no
   await expect(page.getByText("Reseñas de ejemplo", { exact: true })).toBeVisible();
 });
 
-test("the phone Book bar appears once the hero is gone", async ({ page }) => {
+test("the phone Book bar appears once the hero is gone, and steps aside for the footer's own", async ({ page }) => {
   await page.goto(HOME);
   const bar = page.locator(".sh-sticky");
   await expect(bar).not.toHaveAttribute("data-show", "");
   await page.locator("#visit").scrollIntoViewIfNeeded();
   await expect(bar).toHaveAttribute("data-show", "");
   await expect(bar.getByRole("link", { name: "Book now" })).toBeVisible();
+  await page.locator("#site-footer").scrollIntoViewIfNeeded();
+  await expect(bar).not.toHaveAttribute("data-show", "");
 });

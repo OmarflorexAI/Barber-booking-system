@@ -1,7 +1,7 @@
 import Image from "next/image";
 import type { Dictionary, Locale } from "@/lib/i18n/dictionaries";
 import type { PublicReview } from "@/server/reviews";
-import { Container } from "@/app/_landing/ui";
+import { Container, SectionHead } from "./site-ui";
 
 /** What a card shows. Real reviews and the sample ones both become this. */
 type CardData = { id: string; name: string; sub: string; rating: number; body: string; photoUrl: string | null };
@@ -36,17 +36,16 @@ export function ShopReviews({ reviews, t, locale }: { reviews: PublicReview[]; t
   const copies = Math.max(1, Math.ceil(MIN_PER_COPY / Math.min(first.length, second.length || first.length)));
 
   return (
-    <section id="reviews" aria-labelledby="reviews-title" className="scroll-mt-4 py-[calc(40px+6vh)]">
+    <section id="reviews" aria-labelledby="reviews-title" className="sh-section scroll-mt-4">
       <Container>
-        <div className="mx-auto max-w-2xl text-center">
-          {isSample && <p className="lx-rv-badge mx-auto mb-4 w-fit rounded-full px-3 py-1 text-xs font-medium">{s.sampleBadge}</p>}
-          <h2 id="reviews-title" className="lx-h2">
-            {t.home.reviewsTitle}
-          </h2>
-          {isSample && <p className="mt-4 text-pretty text-base leading-relaxed text-muted-foreground">{s.sampleNote}</p>}
-        </div>
+        <SectionHead
+          id="reviews-title"
+          title={t.home.reviewsTitle}
+          lede={isSample ? s.sampleNote : undefined}
+          aside={isSample ? <p className="sh-tag">{s.sampleBadge}</p> : undefined}
+        />
       </Container>
-      <div className="lx-rv mt-10 flex flex-col gap-4">
+      <div className="lx-rv mt-8 flex flex-col gap-4">
         <Row list={first} copies={copies} t={t} />
         <Row list={second.length ? second : first} copies={copies} t={t} reverse hidden={!isSample} />
       </div>

@@ -1,6 +1,6 @@
-import { Container, focusRing } from "@/app/_landing/ui";
 import type { Dictionary, Locale } from "@/lib/i18n/dictionaries";
 import { formatPhone } from "@/lib/phone";
+import { Container, focusRing, SectionHead } from "./site-ui";
 import { hasHours, mapsHref, telHref, WEEK_ORDER, weekdayName, windowText, type WeekHours } from "./site-lib";
 
 type Shop = {
@@ -14,7 +14,7 @@ type Shop = {
   youtubeUrl: string | null;
 };
 
-const pill = `inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-white/25 px-5 text-[0.9375rem] font-medium text-foreground transition-colors duration-200 hover:bg-white/10 ${focusRing}`;
+const pill = `inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-white/20 bg-white/[0.04] px-5 text-[0.9375rem] font-medium text-foreground transition-colors duration-200 hover:border-white/35 hover:bg-white/10 ${focusRing}`;
 
 /** The social links a shop filled in. Only https URLs become links. */
 export function socialLinks(shop: Shop) {
@@ -27,8 +27,9 @@ export function socialLinks(shop: Shop) {
 }
 
 /**
- * Visit: the weekly hours, the address with a directions link, a tap-to-call phone, the email
- * and the social links. Every piece that the shop has not filled in is left out, and with none of
+ * Visit: the address with a directions link and a tap-to-call phone side by side (what someone
+ * on their way needs first), the email and the social links, then the weekly hours with today
+ * tagged. Every piece that the shop has not filled in is left out, and with none of
  * them the whole section disappears.
  */
 export function Visit({ shop, week, today, t, locale }: { shop: Shop; week: WeekHours; today: number; t: Dictionary; locale: Locale }) {
@@ -37,17 +38,64 @@ export function Visit({ shop, week, today, t, locale }: { shop: Shop; week: Week
   const showHours = hasHours(week);
   if (!showHours && !shop.address && !shop.phone && !shop.contactEmail && social.length === 0) return null;
 
+  const contact = shop.address || shop.phone || shop.contactEmail || social.length > 0;
+
   return (
-    <section id="visit" aria-labelledby="visit-title" className="scroll-mt-4 py-[calc(40px+6vh)]">
+    <section id="visit" aria-labelledby="visit-title" className="sh-section scroll-mt-4">
       <Container>
-        <h2 id="visit-title" className="lx-h2 text-center">
-          {s.visitTitle}
-        </h2>
-        <div className={`mt-10 grid gap-4 ${showHours ? "md:grid-cols-2" : "mx-auto max-w-xl"}`}>
+        <SectionHead id="visit-title" title={s.visitTitle} />
+        <div className={`mt-8 grid gap-4 lg:gap-5 ${showHours && contact ? "md:grid-cols-2" : "max-w-xl"}`}>
+          {contact && (
+            <div className="lx-card flex flex-col gap-6 p-5 sm:p-7">
+              {shop.address && (
+                <p className="flex items-start gap-3 text-xl leading-snug font-semibold tracking-[-0.02em] text-balance">
+                  <PinIcon />
+                  <span>{shop.address}</span>
+                </p>
+              )}
+              {(shop.address || shop.phone) && (
+                <div className="flex flex-wrap gap-2.5">
+                  {shop.address && (
+                    <a href={mapsHref(shop.address)} target="_blank" rel="noopener noreferrer" className={pill}>
+                      {s.getDirections}
+                      <span className="sr-only"> {t.opensNewTab}</span>
+                      <ArrowUpRight />
+                    </a>
+                  )}
+                  {shop.phone && (
+                    <a href={telHref(shop.phone)} className={`${pill} tabular-nums`}>
+                      <PhoneGlyph />
+                      {s.call(formatPhone(shop.phone))}
+                    </a>
+                  )}
+                </div>
+              )}
+              {shop.contactEmail && (
+                <a href={`mailto:${shop.contactEmail}`} className={`${focusRing} -mx-1 inline-flex min-h-11 items-center self-start rounded-md px-1 text-[0.9375rem] break-all text-muted-foreground underline underline-offset-4 hover:text-foreground`}>
+                  {shop.contactEmail}
+                </a>
+              )}
+              {social.length > 0 && (
+                <div className="border-t border-white/10 pt-5">
+                  <h3 className="text-sm font-medium text-muted-foreground">{s.socialTitle}</h3>
+                  <ul className="mt-3 flex flex-wrap gap-2">
+                    {social.map((l) => (
+                      <li key={l.label}>
+                        <a href={l.url} target="_blank" rel="noopener noreferrer" className={`${pill} min-h-11 px-4 text-sm`}>
+                          {l.label}
+                          <span className="sr-only"> {t.opensNewTab}</span>
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          )}
           {showHours && (
-            <div className="lx-card p-5 sm:p-6">
+            <div className="lx-card p-5 sm:p-7">
               <h3 className="text-lg font-semibold tracking-[-0.02em]">{s.hoursTitle}</h3>
-              <dl className="mt-3 divide-y divide-white/10">
+              <dl className="mt-2 divide-y divide-white/10">
                 {WEEK_ORDER.map((wd) => {
                   const w = week[wd] ?? null;
                   const isToday = wd === today;
@@ -57,9 +105,9 @@ export function Visit({ shop, week, today, t, locale }: { shop: Shop; week: Week
                       aria-current={isToday ? "date" : undefined}
                       className={`flex min-h-11 items-center justify-between gap-4 text-[0.9375rem] ${isToday ? "font-semibold text-foreground" : "text-muted-foreground"}`}
                     >
-                      <dt>
+                      <dt className="flex items-center gap-2">
                         {weekdayName(wd, locale, "long")}
-                        {isToday && <span className="sr-only"> ({s.openToday})</span>}
+                        {isToday && <span className="sh-tag">{s.openToday}</span>}
                       </dt>
                       <dd className="tabular-nums">{windowText(w, s.closed)}</dd>
                     </div>
@@ -68,47 +116,6 @@ export function Visit({ shop, week, today, t, locale }: { shop: Shop; week: Week
               </dl>
             </div>
           )}
-          <div className="lx-card flex flex-col gap-6 p-5 sm:p-6">
-            {shop.address && (
-              <div className="flex flex-col items-start gap-3">
-                <p className="flex items-start gap-3 text-lg leading-snug font-semibold tracking-[-0.02em]">
-                  <PinIcon />
-                  <span className="text-pretty">{shop.address}</span>
-                </p>
-                <a href={mapsHref(shop.address)} target="_blank" rel="noopener noreferrer" className={pill}>
-                  {s.getDirections}
-                  <span className="sr-only"> {t.opensNewTab}</span>
-                  <ArrowUpRight />
-                </a>
-              </div>
-            )}
-            {shop.phone && (
-              <a href={telHref(shop.phone)} className={`${pill} self-start tabular-nums`}>
-                <PhoneGlyph />
-                {s.call(formatPhone(shop.phone))}
-              </a>
-            )}
-            {shop.contactEmail && (
-              <a href={`mailto:${shop.contactEmail}`} className={`${focusRing} -mx-1 inline-flex min-h-11 items-center self-start rounded-md px-1 text-[0.9375rem] break-all text-muted-foreground underline underline-offset-4 hover:text-foreground`}>
-                {shop.contactEmail}
-              </a>
-            )}
-            {social.length > 0 && (
-              <div>
-                <h3 className="text-sm font-medium text-muted-foreground">{s.socialTitle}</h3>
-                <ul className="mt-3 flex flex-wrap gap-2">
-                  {social.map((l) => (
-                    <li key={l.label}>
-                      <a href={l.url} target="_blank" rel="noopener noreferrer" className={`${pill} min-h-11 px-4 text-sm`}>
-                        {l.label}
-                        <span className="sr-only"> {t.opensNewTab}</span>
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </div>
         </div>
       </Container>
     </section>
