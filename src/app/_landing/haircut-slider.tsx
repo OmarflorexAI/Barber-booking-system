@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { focusRing } from "./ui";
 
 /**
  * The showcase's haircuts as a sideways scroll-snap row, on every width. Phones swipe; wider
- * screens also get previous/next buttons beside the title, disabled at either end. The row
+ * screens also get previous/next buttons beside the title, disabled at either end, and a mouse
+ * can drag the row. The row
  * fades out on whichever side still has tiles to show. Tabbing through the tiles scrolls each
  * one into view, so it works from the keyboard too. Under reduced motion the buttons jump
  * instead of gliding.
@@ -36,14 +37,74 @@ export function HaircutSlider({
       setAtEnd(row.scrollLeft + row.clientWidth >= row.scrollWidth - 1);
     };
     update();
+    // The photos are lazy so they never compete with the hero, but lazy loading only looks a
+    // little way sideways, so tiles past the edge would show up blank. Once the row nears the
+    // screen, load every photo in it.
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry?.isIntersecting) return;
+        row.querySelectorAll("img").forEach((img) => (img.loading = "eager"));
+        io.disconnect();
+      },
+      { rootMargin: "800px 0px" },
+    );
+    io.observe(row);
     row.addEventListener("scroll", update, { passive: true });
     const ro = new ResizeObserver(update);
     ro.observe(row);
     return () => {
       row.removeEventListener("scroll", update);
       ro.disconnect();
+      io.disconnect();
     };
   }, []);
+
+  // Mouse drag: touch and trackpads already scroll the row natively; a mouse needs this.
+  // Snap is switched off while dragging (it fights scrollLeft), then the row settles on the
+  // nearest tile. A drag past a few pixels swallows the click, so it never opens a tile.
+  const drag = useRef<{ x: number; left: number; moved: boolean } | null>(null);
+  const suppressClick = useRef(false);
+
+  function onPointerDown(e: PointerEvent<HTMLUListElement>) {
+    if (e.pointerType !== "mouse" || e.button !== 0) return;
+    const row = rowRef.current;
+    if (!row) return;
+    drag.current = { x: e.clientX, left: row.scrollLeft, moved: false };
+    suppressClick.current = false;
+  }
+
+  function onPointerMove(e: PointerEvent<HTMLUListElement>) {
+    const d = drag.current;
+    const row = rowRef.current;
+    if (!d || !row) return;
+    const dx = e.clientX - d.x;
+    if (!d.moved) {
+      if (Math.abs(dx) < 5) return;
+      d.moved = true;
+      row.setPointerCapture(e.pointerId);
+      row.dataset.dragging = "";
+    }
+    row.scrollLeft = d.left - dx;
+  }
+
+  function endDrag(e: PointerEvent<HTMLUListElement>) {
+    const d = drag.current;
+    const row = rowRef.current;
+    drag.current = null;
+    if (!d?.moved || !row) return;
+    suppressClick.current = true;
+    if (row.hasPointerCapture(e.pointerId)) row.releasePointerCapture(e.pointerId);
+    // Turning snap back on makes the browser settle on the nearest tile.
+    delete row.dataset.dragging;
+  }
+
+  function onClickCapture(e: MouseEvent) {
+    if (suppressClick.current) {
+      e.preventDefault();
+      e.stopPropagation();
+      suppressClick.current = false;
+    }
+  }
 
   function page(dir: 1 | -1) {
     const row = rowRef.current;
@@ -69,6 +130,12 @@ export function HaircutSlider({
         aria-labelledby="haircuts-title"
         data-start={atStart ? "" : undefined}
         data-end={atEnd ? "" : undefined}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        onClickCapture={onClickCapture}
+        onDragStart={(e) => e.preventDefault()}
         className="lx-row lx-cuts -mx-6 mt-4 flex snap-x snap-mandatory scroll-px-6 gap-3 overflow-x-auto px-6 pt-2 pb-8 lg:gap-4"
       >
         {children}

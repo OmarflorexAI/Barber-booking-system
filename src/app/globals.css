@@ -1397,6 +1397,16 @@ body:has(.landing) {
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent);
   mask-image: linear-gradient(90deg, transparent, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent);
 }
+@media (pointer: fine) {
+  .landing .lx-cuts {
+    cursor: grab;
+  }
+}
+.landing .lx-cuts[data-dragging] {
+  cursor: grabbing;
+  scroll-snap-type: none;
+  user-select: none;
+}
 .landing .lx-cuts[data-start] {
   --fade-l: 0px;
 }
