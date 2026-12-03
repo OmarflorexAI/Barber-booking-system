@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { withSentryConfig } from "@sentry/nextjs/config";
 
 // Supabase Storage public files (demo Barber, Service and cover photos) go through the image
 // optimizer: resized per screen and served as AVIF/WebP instead of the raw upload.
@@ -56,4 +57,19 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+// Error monitoring (Sentry) wraps the config only when a DSN is set, so dev and CI builds
+// without keys stay untouched. Source maps upload only with SENTRY_AUTH_TOKEN (plus
+// SENTRY_ORG and SENTRY_PROJECT). No CSP connect-src exists yet; if one is added, allow
+// the DSN's ingest host there.
+const sentryOn = Boolean(process.env.SENTRY_DSN || process.env.NEXT_PUBLIC_SENTRY_DSN);
+
+export default sentryOn
+  ? withSentryConfig(nextConfig, {
+      org: process.env.SENTRY_ORG,
+      project: process.env.SENTRY_PROJECT,
+      authToken: process.env.SENTRY_AUTH_TOKEN,
+      sourcemaps: { disable: !process.env.SENTRY_AUTH_TOKEN },
+      silent: !process.env.CI,
+      telemetry: false,
+    })
+  : nextConfig;

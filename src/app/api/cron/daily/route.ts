@@ -1,6 +1,7 @@
 import { connection, type NextRequest } from "next/server";
 import { cronAuthorized } from "@/server/cron-auth";
 import { platformAdmin } from "@/server/engine";
+import { reportError } from "@/server/monitoring";
 import { alerts, leads } from "@/server/senders";
 
 /**
@@ -20,6 +21,11 @@ export async function GET(request: NextRequest) {
   ]);
   const report = (r: PromiseSettledResult<unknown>) => (r.status === "fulfilled" ? r.value : { error: String(r.reason) });
   const ok = [summaries, purged, leadEmails].every((r) => r.status === "fulfilled");
+  await Promise.all(
+    Object.entries({ summaries, purged, leads: leadEmails }).map(([job, r]) =>
+      r.status === "rejected" ? reportError(r.reason, { cron: "daily", job }) : null,
+    ),
+  );
   return Response.json(
     { summaries: report(summaries), purged: report(purged), leads: report(leadEmails) },
     { status: ok ? 200 : 500, headers: { "Cache-Control": "no-store" } },

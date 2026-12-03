@@ -1,4 +1,5 @@
 import type { Sql } from "postgres";
+import { reportMessage } from "@/server/monitoring";
 
 /**
  * The sending worker. It drains the outbox that the booking engine writes in
@@ -239,6 +240,7 @@ export function createDispatcher({ sql, senders }: { sql: Sql; senders: Senders 
               `;
             }
           });
+          void reportMessage(`outbox send gave up: ${row.type}`, { outboxId: row.id, shopId: row.shop_id, type: row.type }, { error });
           result.failed += 1;
         } else {
           const retryAt = new Date(args.now.getTime() + RETRY_DELAYS_MIN[row.attempts - 1] * 60_000);
