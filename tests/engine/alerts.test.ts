@@ -284,3 +284,27 @@ describe("alerts in Spanish", () => {
     expect(f.sms.at(-1)!.body).toMatch(/^Nueva cita: Sin cita, Corte, [^\n]+$/);
   });
 });
+
+describe("Owner emails follow the Owner's language", () => {
+  it("writes the daily summary and the refund email in Spanish when the Shop's alert language is Spanish, English otherwise", async () => {
+    await sql`update public.services set name_es = 'Corte' where id = ${shop.cut}`;
+    const { booking } = await book(shop, { client: { name: "Ana Lopez", phone: "7185550101" } });
+    const refund = { shopId: shop.shopId, bookingId: booking.id, amountCents: 3000, error: "card network down" };
+
+    await alerts().refundFailed(refund);
+    expect(f.emails.at(-1)!.subject).toMatch(/refund/i);
+    expect(f.emails.at(-1)!.text).toContain("We could not refund");
+
+    await sql`update public.barbers set alert_locale = 'es' where id = ${shop.alex}`;
+    await alerts().refundFailed(refund);
+    expect(f.emails.at(-1)!.subject).toBe("Barber Master: hay que devolver $30");
+    expect(f.emails.at(-1)!.text).toContain("No pudimos devolver $30 automáticamente");
+    expect(f.emails.at(-1)!.text).toContain("Motivo del proveedor de pagos: card network down");
+
+    expect(await alerts().sendDailySummaries({ shopIds: [shop.shopId] })).toEqual({ sent: 1, failed: 0 });
+    expect(f.emails.at(-1)!.subject).toMatch(/ayer en Barber Master/);
+    expect(f.emails.at(-1)!.text).toMatch(/^Ayer en /);
+    expect(f.emails.at(-1)!.text).toContain("citas en línea");
+    expect(f.emails.at(-1)!.text).toContain("Tu día: ");
+  });
+});

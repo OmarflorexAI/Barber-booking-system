@@ -34,6 +34,45 @@ const DAILY_EMAIL_HOUR = 7;
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
+/**
+ * The Owner emails (daily summary, refund problem) have no stored language of their own: the
+ * Owner's app language is only a cookie. The Owner's language is set on the alert language of
+ * the Barbers (Settings picks it when they choose a channel), so: 'es' when the Owner's own
+ * Barber row is 'es'; else 'es' when any Barber of the Shop is 'es'; else English.
+ */
+const OWNER_COPY = {
+  en: {
+    yesterday: (shop: string, day: string) => `Yesterday at ${shop} (${day}):`,
+    online: (n: number) => plural(n, "online booking", "online bookings"),
+    walkIns: (n: number) => plural(n, "walk-in", "walk-ins"),
+    noShows: (n: number) => plural(n, "no-show", "no-shows"),
+    saved: (n: number) => `${plural(n, "minute", "minutes")} saved on the phone`,
+    yourDay: "Your day",
+    summarySubject: (shop: string) => `${shop}: yesterday in Barber Master`,
+    walkIn: "Walk-in",
+    deleted: "a deleted booking",
+    refundSubject: (amount: string) => `Barber Master: a ${amount} refund needs you`,
+    refundBody: (amount: string, what: string) => `We could not refund ${amount} automatically for ${what}.`,
+    refundHand: "Please refund it by hand in your payment account so the client gets their money back.",
+    reason: "Reason from the payment provider",
+  },
+  es: {
+    yesterday: (shop: string, day: string) => `Ayer en ${shop} (${day}):`,
+    online: (n: number) => plural(n, "cita en línea", "citas en línea"),
+    walkIns: (n: number) => plural(n, "cliente sin cita", "clientes sin cita"),
+    noShows: (n: number) => plural(n, "cliente que no vino", "clientes que no vinieron"),
+    saved: (n: number) => `${plural(n, "minuto", "minutos")} ahorrados al teléfono`,
+    yourDay: "Tu día",
+    summarySubject: (shop: string) => `${shop}: ayer en Barber Master`,
+    walkIn: "Sin cita",
+    deleted: "una cita eliminada",
+    refundSubject: (amount: string) => `Barber Master: hay que devolver ${amount}`,
+    refundBody: (amount: string, what: string) => `No pudimos devolver ${amount} automáticamente por ${what}.`,
+    refundHand: "Por favor devuélvelo a mano desde tu cuenta de pagos para que el cliente recupere su dinero.",
+    reason: "Motivo del proveedor de pagos",
+  },
+} as const;
+
 function shortWhen(d: Date, timezone: string, locale: Locale = "en") {
   return d
     .toLocaleString(locale === "es" ? "es-US" : "en-US", { timeZone: timezone, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
@@ -48,6 +87,19 @@ export function createAlerts({ sql, email, texts, config, clock = () => new Date
   clock?: () => Date;
 }) {
   const reporting = createReporting(sql);
+
+  /** The language of the Owner emails of a Shop (see OWNER_COPY). */
+  async function ownerLocale(shopId: string): Promise<Locale> {
+    const rows = await sql<{ alert_locale: Locale; is_owner: boolean }[]>`
+      select b.alert_locale, exists (
+        select 1 from public.shop_members m where m.shop_id = b.shop_id and m.user_id = b.user_id and m.role = 'owner'
+      ) as is_owner
+      from public.barbers b where b.shop_id = ${shopId}
+    `;
+    const own = rows.find((r) => r.is_owner);
+    if (own) return own.alert_locale;
+    return rows.some((r) => r.alert_locale === "es") ? "es" : "en";
+  }
 
   /** Login emails of a Shop's Owners. */
   async function ownerEmails(shopId: string): Promise<string[]> {
@@ -174,16 +226,17 @@ export function createAlerts({ sql, email, texts, config, clock = () => new Date
         const to = await ownerEmails(shop.id);
         if (to.length === 0) continue;
         const st = await reporting.dayStatsForScheduledJob({ shopId: shop.id, date: yesterday });
+        const c = OWNER_COPY[await ownerLocale(shop.id)];
         const text = [
-          `Yesterday at ${shop.name} (${yesterday}):`,
-          `- ${plural(st.bookings, "online booking", "online bookings")}`,
-          `- ${plural(st.walkIns, "walk-in", "walk-ins")}`,
-          `- ${plural(st.noShows, "no-show", "no-shows")}`,
-          `- ${plural(st.timeSavedMin, "minute", "minutes")} saved on the phone`,
+          c.yesterday(shop.name, yesterday),
+          `- ${c.online(st.bookings)}`,
+          `- ${c.walkIns(st.walkIns)}`,
+          `- ${c.noShows(st.noShows)}`,
+          `- ${c.saved(st.timeSavedMin)}`,
           "",
-          `Your day: ${config.siteUrl}/app/day`,
+          `${c.yourDay}: ${config.siteUrl}/app/day`,
         ].join("\n");
-        await email.send({ to, subject: `${shop.name}: yesterday in Barber Master`, text });
+        await email.send({ to, subject: c.summarySubject(shop.name), text });
         sent++;
       } catch (e) {
         // Give the day back so the next run tries again.
@@ -199,8 +252,10 @@ export function createAlerts({ sql, email, texts, config, clock = () => new Date
   async function refundFailed(f: RefundFailure): Promise<void> {
     const to = await ownerEmails(f.shopId);
     if (to.length === 0) throw new Error(`no owner email to report a failed refund for shop ${f.shopId}`);
+    const locale = await ownerLocale(f.shopId);
+    const c = OWNER_COPY[locale];
     const [b] = await sql<{ starts_at: Date; timezone: string; service: string; client: string | null; phone: string | null }[]>`
-      select k.starts_at, s.timezone, sv.name_en as service, c.name as client, c.phone_e164 as phone
+      select k.starts_at, s.timezone, ${locale === "es" ? sql`sv.name_es` : sql`sv.name_en`} as service, c.name as client, c.phone_e164 as phone
       from public.bookings k
       join public.shops s on s.id = k.shop_id
       join public.services sv on sv.id = k.service_id
@@ -208,15 +263,15 @@ export function createAlerts({ sql, email, texts, config, clock = () => new Date
       where k.id = ${f.bookingId} and k.shop_id = ${f.shopId}
     `;
     const amount = formatMoney(f.amountCents);
-    const what = b ? `${b.client ?? "Walk-in"}${b.phone ? ` (${b.phone})` : ""}, ${b.service}, ${shortWhen(b.starts_at, b.timezone)}` : "a deleted booking";
+    const what = b ? `${b.client ?? c.walkIn}${b.phone ? ` (${b.phone})` : ""}, ${b.service}, ${shortWhen(b.starts_at, b.timezone, locale)}` : c.deleted;
     await email.send({
       to,
-      subject: `Barber Master: a ${amount} refund needs you`,
+      subject: c.refundSubject(amount),
       text: [
-        `We could not refund ${amount} automatically for ${what}.`,
-        "Please refund it by hand in your payment account so the client gets their money back.",
+        c.refundBody(amount, what),
+        c.refundHand,
         "",
-        `Reason from the payment provider: ${f.error}`,
+        `${c.reason}: ${f.error}`,
       ].join("\n"),
     });
   }
