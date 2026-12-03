@@ -176,6 +176,32 @@ describe("after the invite", () => {
     await expectCode(invites.changeOwnerEmail({ userId: adminUser, shopId: r.shopId, newEmail: "nope" }), "INVALID_EMAIL");
   });
 
+  it("puts a self-chosen login name in the email as one escaped line", async () => {
+    const r = await invite();
+    const id = await loginId(r.ownerEmail);
+    const name = `<b>Rafa</b>\n\nClick http://evil.test ${"x".repeat(200)}`;
+    await sql`update auth.users set raw_user_meta_data = ${sql.json({ full_name: name })} where id = ${id!}`;
+    sent = [];
+    await invites.resendOwnerInvite({ userId: adminUser, shopId: r.shopId });
+    expect(sent[0].html).not.toContain("<b>");
+    expect(sent[0].html).toContain("&lt;b&gt;Rafa&lt;/b&gt;");
+    const hi = sent[0].text.split("\n")[0];
+    expect(hi.startsWith("Hi <b>Rafa</b> Click")).toBe(true);
+    expect(hi.length).toBeLessThanOrEqual("Hi ,".length + 80);
+  });
+
+  it("never moves a Platform admin's login to another email", async () => {
+    const otherAdmin = await makePlatformAdmin();
+    users.push(otherAdmin);
+    const [{ email }] = await sql<{ email: string }[]>`select email from auth.users where id = ${otherAdmin}`;
+    const r = await invite({ ownerEmail: email });
+    sent = [];
+    await expectCode(invites.changeOwnerEmail({ userId: adminUser, shopId: r.shopId, newEmail: ownerEmail() }), "FORBIDDEN");
+    const [{ email: still }] = await sql<{ email: string }[]>`select email from auth.users where id = ${otherAdmin}`;
+    expect(still).toBe(email);
+    expect(sent).toEqual([]);
+  });
+
   it("reports an unknown Shop as not found", async () => {
     await expectCode(invites.resendOwnerInvite({ userId: adminUser, shopId: randomUUID() }), "NOT_FOUND");
   });

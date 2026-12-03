@@ -1,7 +1,7 @@
 import type { Sql } from "postgres";
 import type { EmailProvider } from "@/server/alerts";
 import { requirePlatformAdmin } from "@/server/booking-engine/access";
-import { BookingError, notFound, slugTaken } from "@/server/booking-engine/errors";
+import { BookingError, forbidden, notFound, slugTaken } from "@/server/booking-engine/errors";
 import { checkNewShop, createPlatformAdmin, type NewShop } from "./index";
 import { renderOwnerInvite } from "./invite-email";
 
@@ -33,6 +33,12 @@ type AdminActor = { userId: string };
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/**
+ * The login's name comes from user_metadata, which the person can set themselves: one line,
+ * at most 80 characters, before it goes into an email (the HTML is escaped as well).
+ */
+const cleanName = (name: string | null) => name?.replace(/\s+/g, " ").trim().slice(0, 80) || null;
+
 /** Trimmed, lowercased email, or INVALID_EMAIL. */
 export function checkEmail(raw: string): string {
   const email = raw.trim().toLowerCase();
@@ -61,7 +67,7 @@ export function createOwnerInvites(deps: { sql: Sql; logins: LoginAdmin; email: 
       limit 1
     `;
     if (!row || !row.email) throw notFound("Shop owner");
-    return { shopId, ownerUserId: row.user_id, email: row.email, name: row.name, shopName: row.shop_name, slug: row.slug };
+    return { shopId, ownerUserId: row.user_id, email: row.email, name: cleanName(row.name), shopName: row.shop_name, slug: row.slug };
   }
 
   /** Send the email; false (and a log line without the address) when the provider fails. */
@@ -122,6 +128,10 @@ export function createOwnerInvites(deps: { sql: Sql; logins: LoginAdmin; email: 
     await requirePlatformAdmin(sql, args.userId);
     const newEmail = checkEmail(args.newEmail);
     const o = await owner(args.shopId);
+    // A Platform admin's login is never moved from here: whoever holds the new address would
+    // sign in as our team. That change goes through Supabase by hand.
+    const [admin] = await sql`select 1 from public.platform_admins where user_id = ${o.ownerUserId}`;
+    if (admin) throw forbidden();
     if (o.email.toLowerCase() !== newEmail) {
       const [other] = await sql<{ id: string }[]>`
         select id from auth.users where lower(email) = ${newEmail} and id <> ${o.ownerUserId}
