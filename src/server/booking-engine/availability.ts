@@ -5,6 +5,11 @@ export const RULES = {
   gridMin: 15,
   minNoticeMin: 30,
   maxDaysAhead: 30,
+  /**
+   * Staff booking for a Client from the app (a phone call) or moving a Booking: any start
+   * from now (not in the past) up to this many days ahead. Clients keep the 30 min / 30 days.
+   */
+  staffMaxDaysAhead: 365,
   reminderLeadMin: 120,
   /** An online Booking holds its time this long while the Client pays. */
   paymentHoldMin: 10,
@@ -38,6 +43,8 @@ export type SlotInput = {
   /** Live Bookings / Walk-ins as [starts_at, blocked_until). */
   busy: Interval[];
   now: Date;
+  /** Whose window applies. Default "client"; "staff" only for a checked staff caller. */
+  window?: BookingWindowKind;
 };
 
 /** Open stretches of the day: the working hours minus the break. */
@@ -53,8 +60,16 @@ export function overlaps(a: Interval, b: Interval): boolean {
   return a.start < b.end && b.start < a.end;
 }
 
-/** Earliest and latest start instants a Client may book right now. */
-export function bookingWindow(now: Date): { earliest: Date; latest: Date } {
+export type BookingWindowKind = "client" | "staff";
+
+/**
+ * Earliest and latest start instants that may be booked right now. A Client: 30 minutes
+ * to 30 days ahead. Staff (booking for a Client, or moving a Booking): now to 365 days ahead.
+ */
+export function bookingWindow(now: Date, kind: BookingWindowKind = "client"): { earliest: Date; latest: Date } {
+  if (kind === "staff") {
+    return { earliest: now, latest: new Date(now.getTime() + RULES.staffMaxDaysAhead * 24 * 60 * MINUTE) };
+  }
   return {
     earliest: new Date(now.getTime() + RULES.minNoticeMin * MINUTE),
     latest: new Date(now.getTime() + RULES.maxDaysAhead * 24 * 60 * MINUTE),
@@ -62,7 +77,21 @@ export function bookingWindow(now: Date): { earliest: Date; latest: Date } {
 }
 
 /**
- * Every start time a Client may book for one Barber on one local day.
+ * Whether the block [start, end) fits inside one open stretch of the Barber's day
+ * (working hours minus the break), the same rule `computeSlots` uses, without the grid.
+ * `hours` null (not a working weekday) never fits.
+ */
+export function fitsHours(date: LocalDate, tz: string, hours: DayHours | null, block: Interval): boolean {
+  if (!hours) return false;
+  return openSegments(hours).some(([a, b]) => {
+    const segStart = localToUtc(date, a, tz);
+    const segEnd = localToUtc(date, b, tz);
+    return !!segStart && !!segEnd && block.start >= segStart && block.end <= segEnd;
+  });
+}
+
+/**
+ * Every start time that may be booked for one Barber on one local day.
  * A slot is offered only when the whole block (service + cleaning buffer)
  * fits inside an open stretch and overlaps no live Booking.
  */
@@ -71,7 +100,7 @@ export function computeSlots(input: SlotInput): Date[] {
   if (!hours || dayOff) return [];
 
   const blockMs = (durationMin + bufferMin) * MINUTE;
-  const { earliest, latest } = bookingWindow(now);
+  const { earliest, latest } = bookingWindow(now, input.window);
   const slots: Date[] = [];
 
   for (const [segStart, segEnd] of openSegments(hours)) {

@@ -17,6 +17,7 @@ import {
   walkInAction,
   type StaffResult,
 } from "./actions";
+import { loadStaffSlots, STAFF_DAYS } from "../bookings/staff-slots";
 import { EditForm } from "./edit-form";
 import { ArrowLeftIcon, BarberFace, CardIcon, CashIcon, CheckIcon, ClockIcon, CloseIcon, PencilIcon, PhoneIcon, PlusIcon, ShareIcon, UserOffIcon, ZelleIcon } from "./icons";
 import type { DayBarber, DayRow } from "./types";
@@ -466,7 +467,7 @@ function RowSheet(props: {
     start(async () => {
       setError(null);
       const r = await fn();
-      if (!r.ok) setError(t.errors[r.code] ?? t.errors.UNKNOWN);
+      if (!r.ok) setError(t.errors[r.code === "OUTSIDE_WINDOW" ? "OUTSIDE_WINDOW_STAFF" : r.code] ?? t.errors.UNKNOWN);
       after(r);
       router.refresh();
     });
@@ -712,6 +713,8 @@ function RowSheet(props: {
                 locale={locale}
                 selected={slot?.startsAt ?? null}
                 refreshKey={refreshKey}
+                loadSlots={loadStaffSlots}
+                dayCount={STAFF_DAYS}
                 onPick={(s) => {
                   setSlot(s);
                   setError(null);

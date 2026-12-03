@@ -5,18 +5,21 @@ import type { Locale } from "@/lib/i18n/dictionaries";
 import { normalizeEmail } from "@/lib/email";
 import { normalizePhone } from "@/lib/phone";
 import type { Accent } from "@/lib/accents";
-import { bookingWindow, computeSlots, RULES, type DayHours, type Interval } from "./availability";
+import { bookingWindow, computeSlots, fitsHours, RULES, type BookingWindowKind, type DayHours, type Interval } from "./availability";
 import {
   BookingError,
+  forbidden,
   invalid,
   notFound,
+  outsideHours,
+  outsideWindow,
   pgCode,
   PG_DAY_HAS_BOOKINGS,
   PG_EXCLUSION_VIOLATION,
   PG_FOREIGN_KEY_VIOLATION,
   slotTaken,
 } from "./errors";
-import { authorizeForBarber, requireOwner } from "./access";
+import { authorizeForBarber, requireOwner, staffRole } from "./access";
 import { requirePro, type Plan } from "./plans";
 import { manageTokenFor } from "./manage-token";
 import { addDays, isLocalDate, localDayRange, MINUTE, timeToMinutes, toLocal, weekdayOf, type LocalDate } from "./time";
@@ -194,6 +197,30 @@ async function lockBarberCalendar(db: Db, barberId: string) {
   await db`select pg_advisory_xact_lock(hashtextextended(${barberId}, 0))`;
 }
 
+/**
+ * An online hold whose 10 minutes ran out no longer owns its time, even before the
+ * scheduled sweep cancels it. Use inside a `where` on `public.bookings`.
+ */
+function liveHoldFilter(db: Db, now: Date) {
+  return db`and not (status = 'pending_payment' and hold_expires_at <= ${now})`;
+}
+
+/**
+ * Cancel this Barber's run-out holds that overlap [start, end), so the exclusion
+ * constraint doesn't reject a Booking for time that is already free. Call after
+ * `lockBarberCalendar`. Same result as the sweep (`releaseExpiredHolds`), except the
+ * checkout page is left to expire on its own: a payment that still gets through is
+ * refunded automatically (`recordOnlinePayment`).
+ */
+async function releaseExpiredHoldsFor(db: Db, barberId: string, span: Interval, now: Date) {
+  await db`
+    update public.bookings
+    set status = 'cancelled', cancelled_by = 'system', cancelled_at = ${now}, hold_expires_at = null
+    where barber_id = ${barberId} and status = 'pending_payment' and hold_expires_at <= ${now}
+      and starts_at < ${span.end} and blocked_until > ${span.start}
+  `;
+}
+
 async function writeOutbox(db: Db, shopId: string, bookingId: string | null, type: string, payload: Record<string, unknown>) {
   await db`
     insert into public.outbox (shop_id, booking_id, type, payload)
@@ -257,9 +284,18 @@ type Offer = {
  */
 async function loadDay(
   db: Db,
-  args: { shopId: string; serviceId: string; date: LocalDate; barberId?: string; excludeBookingId?: string; now: Date },
+  args: {
+    shopId: string;
+    serviceId: string;
+    date: LocalDate;
+    barberId?: string;
+    excludeBookingId?: string;
+    now: Date;
+    /** "staff" only after the caller is known to be staff (see `bookingWindow`). */
+    window?: BookingWindowKind;
+  },
 ): Promise<{ shop: ShopRow; service: ServiceRow; offers: Offer[] }> {
-  const { shopId, serviceId, date, barberId, excludeBookingId, now } = args;
+  const { shopId, serviceId, date, barberId, excludeBookingId, now, window } = args;
   const shop = await loadShop(db, shopId);
 
   const [service] = await db<ServiceRow[]>`
@@ -295,7 +331,7 @@ async function loadDay(
     `,
     db<{ id: string; barber_id: string; kind: string; starts_at: Date; blocked_until: Date }[]>`
       select id, barber_id, kind, starts_at, blocked_until from public.bookings
-      where barber_id in ${db(ids)} and status <> 'cancelled'
+      where barber_id in ${db(ids)} and status <> 'cancelled' ${liveHoldFilter(db, now)}
         and starts_at < ${dayEnd} and blocked_until > ${dayStart}
         ${excludeBookingId ? db`and id <> ${excludeBookingId}` : db``}
     `,
@@ -337,9 +373,25 @@ async function loadDay(
           bufferMin: service.buffer_min,
           busy,
           now,
+          window,
         }),
       };
     }),
+  };
+}
+
+/** One Barber's working hours for the weekday of `date`; null when they don't work it. */
+async function barberHours(db: Db, barberId: string, date: LocalDate): Promise<DayHours | null> {
+  const [h] = await db<{ start_time: string; end_time: string; break_start: string | null; break_end: string | null }[]>`
+    select start_time::text, end_time::text, break_start::text, break_end::text
+    from public.weekly_hours where barber_id = ${barberId} and weekday = ${weekdayOf(date)}
+  `;
+  if (!h) return null;
+  return {
+    start: timeToMinutes(h.start_time),
+    end: timeToMinutes(h.end_time),
+    breakStart: h.break_start ? timeToMinutes(h.break_start) : null,
+    breakEnd: h.break_end ? timeToMinutes(h.break_end) : null,
   };
 }
 
@@ -388,7 +440,7 @@ async function nextFreeByBarber(
     `,
     db<{ barber_id: string; starts_at: Date; blocked_until: Date }[]>`
       select barber_id, starts_at, blocked_until from public.bookings
-      where barber_id in ${db(ids)} and status <> 'cancelled'
+      where barber_id in ${db(ids)} and status <> 'cancelled' ${liveHoldFilter(db, now)}
         and starts_at < ${rangeEnd} and blocked_until > ${rangeStart}
     `,
   ]);
@@ -568,15 +620,28 @@ export function createBookingEngine(sql: Sql, opts: { manageLinkSecret: string }
     };
   }
 
-  /** Free start times for one local day. barberId "any" merges all Barbers who offer the Service. */
-  async function getAvailability(args: { shopId: string; serviceId: string; barberId: string | "any"; date: string; now: Date }) {
+  /**
+   * Free start times for one local day. barberId "any" merges all Barbers who offer the Service.
+   * Client window by default. `staffUserId` (from the signed-in session, never from a public
+   * request) switches to the staff window after checking that user is staff of this Shop.
+   */
+  async function getAvailability(args: {
+    shopId: string;
+    serviceId: string;
+    barberId: string | "any";
+    date: string;
+    now: Date;
+    staffUserId?: string;
+  }) {
     assertDate(args.date);
+    if (args.staffUserId !== undefined && !(await staffRole(sql, args.staffUserId, args.shopId))) throw forbidden();
     const { shop, offers } = await loadDay(sql, {
       shopId: args.shopId,
       serviceId: args.serviceId,
       date: args.date,
       barberId: args.barberId === "any" ? undefined : args.barberId,
       now: args.now,
+      window: args.staffUserId !== undefined ? "staff" : "client",
     });
 
     const byTime = new Map<number, string[]>();
@@ -596,7 +661,15 @@ export function createBookingEngine(sql: Sql, opts: { manageLinkSecret: string }
    * Which of these days have at least one free time (the calendar's dots). At most 31 days,
    * checked three at a time so a calendar never holds more than three pooled connections.
    */
-  async function getOpenDays(args: { shopId: string; serviceId: string; barberId: string | "any"; dates: string[]; now: Date }) {
+  async function getOpenDays(args: {
+    shopId: string;
+    serviceId: string;
+    barberId: string | "any";
+    dates: string[];
+    now: Date;
+    /** As in getAvailability: from the session only. */
+    staffUserId?: string;
+  }) {
     if (args.dates.length > 31) throw invalid("Too many days");
     args.dates.forEach(assertDate);
     const open = new Set<string>();
@@ -642,10 +715,10 @@ export function createBookingEngine(sql: Sql, opts: { manageLinkSecret: string }
     if (email === "invalid") throw new BookingError("INVALID_EMAIL", "That email doesn't look right.");
     if (Number.isNaN(startsAt.getTime())) throw invalid("Invalid time");
 
-    const { earliest, latest } = bookingWindow(now);
-    if (startsAt < earliest || startsAt > latest) {
-      throw new BookingError("OUTSIDE_WINDOW", "Bookings must be at least 30 minutes and at most 30 days ahead.");
-    }
+    // Staff booking for a Client get the staff window; `bookedBy` is still checked per Barber below.
+    const window: BookingWindowKind = staff ? "staff" : "client";
+    const { earliest, latest } = bookingWindow(now, window);
+    if (startsAt < earliest || startsAt > latest) throw outsideWindow(!!staff);
 
     const shop = await loadShop(sql, shopId);
     if (args.paymentMethod === "online") requirePro(shop, "online_payments");
@@ -658,6 +731,7 @@ export function createBookingEngine(sql: Sql, opts: { manageLinkSecret: string }
       date,
       barberId: args.barberId === "any" ? undefined : args.barberId,
       now,
+      window,
     });
 
     // Barbers free at that exact time. "Any": fewest Bookings that day first, then list order.
@@ -687,7 +761,7 @@ export function createBookingEngine(sql: Sql, opts: { manageLinkSecret: string }
           const [{ unpaid }] = await tx<{ unpaid: number }[]>`
             select count(*)::int as unpaid from public.bookings
             where client_id = ${client.id} and kind = 'booking' and status in ('confirmed', 'pending_payment')
-              and payment_status = 'unpaid' and starts_at > ${now}
+              and payment_status = 'unpaid' and starts_at > ${now} ${liveHoldFilter(tx, now)}
           `;
           if (unpaid >= 2 && !staff) {
             throw new BookingError("UNPAID_LIMIT", "You already have 2 upcoming unpaid bookings at this shop.");
@@ -706,6 +780,7 @@ export function createBookingEngine(sql: Sql, opts: { manageLinkSecret: string }
           const endsAt = new Date(startsAt.getTime() + offer.durationMin * MINUTE);
           const blockedUntil = new Date(endsAt.getTime() + offer.bufferMin * MINUTE);
           await lockBarberCalendar(tx, offer.barberId);
+          await releaseExpiredHoldsFor(tx, offer.barberId, { start: startsAt, end: blockedUntil }, now);
           const [b] = await tx<BookingRow[]>`
             insert into public.bookings
               (id, shop_id, barber_id, service_id, client_id, kind, status, hold_expires_at, starts_at, ends_at, blocked_until,
@@ -797,10 +872,10 @@ export function createBookingEngine(sql: Sql, opts: { manageLinkSecret: string }
 
   async function rescheduleBooking(args: { actor: Actor; bookingId?: string; newStartsAt: Date; now: Date }): Promise<BookingSummary> {
     const { actor, newStartsAt, now } = args;
-    const { earliest, latest } = bookingWindow(now);
-    if (actor.kind === "client" && (newStartsAt < earliest || newStartsAt > latest)) {
-      throw new BookingError("OUTSIDE_WINDOW", "Bookings must be at least 30 minutes and at most 30 days ahead.");
-    }
+    // Staff are checked in lockForChange (authorizeForBarber) before any slot is used.
+    const window: BookingWindowKind = actor.kind === "staff" ? "staff" : "client";
+    const { earliest, latest } = bookingWindow(now, window);
+    if (newStartsAt < earliest || newStartsAt > latest) throw outsideWindow(actor.kind === "staff");
     try {
       const row = await sql.begin(async (tx) => {
         const { b, cancelledBy } = await lockForChange(tx, actor, args.bookingId, now);
@@ -811,6 +886,7 @@ export function createBookingEngine(sql: Sql, opts: { manageLinkSecret: string }
           barberId: b.barber_id,
           excludeBookingId: b.id,
           now,
+          window,
         });
         const offer = offers[0];
         if (!offer || !offer.slots.some((s) => s.getTime() === newStartsAt.getTime())) throw slotTaken();
@@ -818,6 +894,7 @@ export function createBookingEngine(sql: Sql, opts: { manageLinkSecret: string }
         const endsAt = new Date(newStartsAt.getTime() + offer.durationMin * MINUTE);
         const blockedUntil = new Date(endsAt.getTime() + offer.bufferMin * MINUTE);
         await lockBarberCalendar(tx, b.barber_id);
+        await releaseExpiredHoldsFor(tx, b.barber_id, { start: newStartsAt, end: blockedUntil }, now);
         // Same Barber, same Service, same price and payment.
         const [updated] = await tx<BookingRow[]>`
           update public.bookings set starts_at = ${newStartsAt}, ends_at = ${endsAt}, blocked_until = ${blockedUntil}
@@ -948,16 +1025,23 @@ export function createBookingEngine(sql: Sql, opts: { manageLinkSecret: string }
           if (b.payment_status === "unpaid") priceCents = effectivePrice(offer, now).priceCents;
 
           // Staff may edit outside the booking grid (like a Walk-in), but the time must be free:
-          // no other live Booking overlaps it and the Barber is not off that day.
+          // no other live Booking overlaps it and the Barber is not off that day. A Booking must
+          // also stay inside the Barber's hours (not into the break, not past closing), as when
+          // it was made; a Walk-in may run past closing (the Barber finishes the cut), as in logWalkIn.
           // The exclusion constraint stays the final guard (mapped to SLOT_TAKEN below).
+          const date = toLocal(b.starts_at, b.timezone).date;
+          if (!isWalkIn) {
+            const hours = await barberHours(tx, barberId, date);
+            if (!fitsHours(date, b.timezone, hours, { start: b.starts_at, end: blockedUntil })) throw outsideHours();
+          }
           await lockBarberCalendar(tx, barberId);
+          await releaseExpiredHoldsFor(tx, barberId, { start: b.starts_at, end: blockedUntil }, now);
           const [clash] = await tx`
             select 1 from public.bookings
-            where barber_id = ${barberId} and id <> ${b.id} and status <> 'cancelled'
+            where barber_id = ${barberId} and id <> ${b.id} and status <> 'cancelled' ${liveHoldFilter(tx, now)}
               and starts_at < ${blockedUntil} and blocked_until > ${b.starts_at}
             limit 1
           `;
-          const date = toLocal(b.starts_at, b.timezone).date;
           const [off] = await tx`
             select 1 from public.barber_time_off where barber_id = ${barberId} and day = ${date}::date
             union all
@@ -1049,6 +1133,7 @@ export function createBookingEngine(sql: Sql, opts: { manageLinkSecret: string }
         const endsAt = new Date(startsAt.getTime() + (offer.duration_override_min ?? offer.duration_min) * MINUTE);
         const blockedUntil = new Date(endsAt.getTime() + offer.buffer_min * MINUTE);
         await lockBarberCalendar(tx, barberId);
+        await releaseExpiredHoldsFor(tx, barberId, { start: startsAt, end: blockedUntil }, now);
         const [b] = await tx<BookingRow[]>`
           insert into public.bookings
             (shop_id, barber_id, service_id, client_id, kind, status, starts_at, ends_at, blocked_until, price_cents, payment_method)

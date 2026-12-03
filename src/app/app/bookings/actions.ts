@@ -7,6 +7,8 @@ import { drainSoon } from "@/server/drain-soon";
 import { bookingEngine } from "@/server/engine";
 
 export type NewBookingResult = { ok: true } | { ok: false; code: string };
+export type StaffSlot = { startsAt: string; time: string; barberIds: string[] };
+export type StaffSlotsResult = { ok: true; slots: StaffSlot[] } | { ok: false; code: string };
 
 async function currentUserId(): Promise<string | null> {
   const supabase = await createClient();
@@ -40,6 +42,33 @@ const WalkIn = z.strictObject({
 });
 
 const Input = z.discriminatedUnion("kind", [PhoneBooking, WalkIn]);
+
+const SlotsQuery = z.strictObject({
+  shopId: Id,
+  serviceId: Id,
+  barberId: z.union([z.literal("any"), Id]),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+});
+
+/**
+ * Free times for the staff pickers (New booking, Move): the staff window (from now up to a
+ * year ahead) instead of the Client's 30 minutes to 30 days. The engine checks the signed-in
+ * user is staff of this Shop; the public /api/availability stays on Client rules.
+ */
+export async function staffSlotsAction(raw: z.input<typeof SlotsQuery>): Promise<StaffSlotsResult> {
+  const parsed = SlotsQuery.safeParse(raw);
+  if (!parsed.success) return { ok: false, code: "INVALID_INPUT" };
+  const userId = await currentUserId();
+  if (!userId) return { ok: false, code: "FORBIDDEN" };
+  try {
+    const r = await bookingEngine().getAvailability({ ...parsed.data, now: new Date(), staffUserId: userId });
+    return { ok: true, slots: r.slots };
+  } catch (e) {
+    if (isBookingError(e)) return { ok: false, code: e.code };
+    console.error("staff slots failed", e);
+    return { ok: false, code: "UNKNOWN" };
+  }
+}
 
 /**
  * Bookings → New booking. A call becomes a confirmed Booking (the Client gets the usual

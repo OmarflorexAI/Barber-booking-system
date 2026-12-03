@@ -15,7 +15,8 @@ export class BookingError extends Error {
 
 export type BookingErrorCode =
   | "SLOT_TAKEN" // the time is no longer free (race lost or not on the grid / in hours)
-  | "OUTSIDE_WINDOW" // earlier than 30 min from now or later than 30 days ahead
+  | "OUTSIDE_WINDOW" // Client: earlier than 30 min from now or later than 30 days ahead; staff: in the past or over 365 days
+  | "OUTSIDE_HOURS" // a staff edit would run into the Barber's break, past closing, or onto a day they don't work
   | "INVALID_INPUT"
   | "INVALID_EMAIL" // a Barber's alert email or a Client's booking email doesn't look like an email
   | "NOT_FOUND"
@@ -37,6 +38,13 @@ export type BookingErrorCode =
   | "REVIEW_INVALID"; // rating not 1..5, or the text is longer than 280 characters
 
 export const slotTaken = () => new BookingError("SLOT_TAKEN", "That time was just taken. Please pick another.");
+export const outsideWindow = (staff: boolean) =>
+  new BookingError(
+    "OUTSIDE_WINDOW",
+    staff ? "Pick a time from now up to a year ahead." : "Bookings must be at least 30 minutes and at most 30 days ahead.",
+  );
+export const outsideHours = () =>
+  new BookingError("OUTSIDE_HOURS", "That would run into a break or past closing. Pick a shorter service or another time.");
 export const notFound = (what: string) => new BookingError("NOT_FOUND", `${what} not found`);
 export const invalid = (message: string) => new BookingError("INVALID_INPUT", message);
 export const forbidden = () => new BookingError("FORBIDDEN", "You are not allowed to do that.");

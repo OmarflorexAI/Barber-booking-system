@@ -7,6 +7,7 @@ import { SlotPicker, type Slot } from "@/components/slot-picker";
 import { dictionaries, formatTime, type Locale } from "@/lib/i18n/dictionaries";
 import { CheckIcon, CloseIcon, PlusIcon } from "../day/icons";
 import { createNewBookingAction } from "./actions";
+import { loadStaffSlots, STAFF_DAYS } from "./staff-slots";
 
 export type NewBookingBarber = { id: string; name: string; services: { id: string; name: string; durationMin: number; price: string }[] };
 
@@ -141,7 +142,7 @@ function NewBookingSheet(props: {
   const clientHalf = (name.trim() === "") !== (phone.trim() === "");
   const ready = !!service && (walkIn || (!!slot && clientFilled));
 
-  const message = (code: string) => (code === "INVALID_INPUT" ? b.checkClient : code === "SLOT_TAKEN" && walkIn ? d.walkInBusy : (t.errors[code] ?? t.errors.UNKNOWN));
+  const message = (code: string) => (code === "INVALID_INPUT" ? b.checkClient : code === "SLOT_TAKEN" && walkIn ? d.walkInBusy : code === "OUTSIDE_WINDOW" ? t.errors.OUTSIDE_WINDOW_STAFF : (t.errors[code] ?? t.errors.UNKNOWN));
 
   const submit = () =>
     start(async () => {
@@ -291,6 +292,8 @@ function NewBookingSheet(props: {
                   selected={slot?.startsAt ?? null}
                   refreshKey={refreshKey}
                   startDate={props.date}
+                  loadSlots={loadStaffSlots}
+                  dayCount={STAFF_DAYS}
                   onPick={(s) => {
                     setSlot(s);
                     setError(null);

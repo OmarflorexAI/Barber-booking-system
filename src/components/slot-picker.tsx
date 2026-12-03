@@ -35,7 +35,9 @@ function dayParts(date: string, locale: Locale) {
   };
 }
 
-async function fetchSlots(q: { shopId: string; serviceId: string; barberId: string; date: string }, signal?: AbortSignal): Promise<Slot[]> {
+export type SlotQuery = { shopId: string; serviceId: string; barberId: string; date: string };
+
+async function fetchSlots(q: SlotQuery, signal?: AbortSignal): Promise<Slot[]> {
   const r = await fetch(`/api/availability?${new URLSearchParams(q)}`, { signal, cache: "no-store" });
   const body = await r.json();
   if (!r.ok) throw new Error(body.code ?? "UNKNOWN");
@@ -111,13 +113,21 @@ export function SlotPicker(props: {
   duration?: string;
   /** The day to open on (YYYY-MM-DD) when it is one of the bookable days; today otherwise. */
   startDate?: string;
+  /**
+   * Staff screens: where the times come from (a server action that applies the staff window)
+   * and how many days to offer. Default: the public /api/availability (Client window), 31 days.
+   */
+  loadSlots?: (q: SlotQuery) => Promise<Slot[]>;
+  dayCount?: number;
 }) {
   const { shopId, serviceId, barberId, timezone, locale, selected, onPick, refreshKey = 0, calendar = false } = props;
   const t = dictionaries[locale];
+  const { loadSlots, dayCount = 31 } = props;
+  const load = loadSlots ?? fetchSlots;
   const days = useMemo(() => {
     const today = todayIn(timezone);
-    return Array.from({ length: 31 }, (_, i) => addDays(today, i));
-  }, [timezone]);
+    return Array.from({ length: dayCount }, (_, i) => addDays(today, i));
+  }, [timezone, dayCount]);
   const first = props.startDate && days.includes(props.startDate) ? props.startDate : days[0];
   const [date, setDate] = useState(first);
   const [view, setView] = useState(first.slice(0, 7)); // the month on show, "YYYY-MM"
@@ -132,13 +142,17 @@ export function SlotPicker(props: {
 
   useEffect(() => {
     const ctrl = new AbortController();
-    fetchSlots({ shopId, serviceId, barberId, date }, ctrl.signal)
-      .then((slots) => setState({ key, slots, error: null }))
+    let live = true; // a server action can't be aborted; drop its late answer instead
+    (loadSlots ? loadSlots({ shopId, serviceId, barberId, date }) : fetchSlots({ shopId, serviceId, barberId, date }, ctrl.signal))
+      .then((slots) => live && setState({ key, slots, error: null }))
       .catch((e: Error) => {
-        if (e.name !== "AbortError") setState({ key, slots: null, error: e.message });
+        if (live && e.name !== "AbortError") setState({ key, slots: null, error: e.message });
       });
-    return () => ctrl.abort();
-  }, [key, shopId, serviceId, barberId, date]);
+    return () => {
+      live = false;
+      ctrl.abort();
+    };
+  }, [key, shopId, serviceId, barberId, date, loadSlots]);
 
   useEffect(() => {
     if (!calendar) return;
@@ -176,7 +190,7 @@ export function SlotPicker(props: {
     setSearch("searching");
     for (let i = days.indexOf(date) + 1; i < days.length; i++) {
       try {
-        const slots = await fetchSlots({ shopId, serviceId, barberId, date: days[i] });
+        const slots = await load({ shopId, serviceId, barberId, date: days[i] });
         if (slots.length > 0) {
           setState({ key: `${shopId}|${serviceId}|${barberId}|${days[i]}|${refreshKey}`, slots, error: null });
           pickDay(days[i]);
