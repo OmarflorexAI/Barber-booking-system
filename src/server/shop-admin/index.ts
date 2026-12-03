@@ -16,7 +16,7 @@ import {
   PG_FOREIGN_KEY_VIOLATION,
   pgCode,
 } from "@/server/booking-engine/errors";
-import { isLocalDate } from "@/server/booking-engine/time";
+import { addDays, isLocalDate, localDayRange, toLocal } from "@/server/booking-engine/time";
 
 export { normalizeInstagram };
 
@@ -448,6 +448,59 @@ export function createShopAdmin(sql: Sql) {
   }
 
   /**
+   * An Offer: one special price on one haircut, through the end of the Owner's picked day
+   * (Shop time zone), for every Barber who does it. The price must be lower than every
+   * Barber's regular price, otherwise nothing is saved (OFFER_NOT_LOWER in details.reason).
+   * The end day runs from today to 365 days ahead. Owner only; `now` is for tests.
+   */
+  async function setOffer(
+    args: ShopActor & { serviceId: string; priceCents: number; endsOn: string; now?: Date },
+  ): Promise<{ barbers: number }> {
+    await requireOwner(sql, args.userId, args.shopId);
+    await requireServiceInShop(sql, args.shopId, args.serviceId);
+    if (!isCents(args.priceCents)) throw invalid("Price must be a whole number of cents.");
+    const endsOn = dateOrThrow(args.endsOn);
+    const [shop] = await sql<{ timezone: string }[]>`select timezone from public.shops where id = ${args.shopId}`;
+    if (!shop) throw notFound("Shop");
+    const today = toLocal(args.now ?? new Date(), shop.timezone).date;
+    if (endsOn < today || endsOn > addDays(today, 365)) {
+      throw new BookingError("INVALID_INPUT", "The Offer must end between today and 365 days from now.", { reason: "OFFER_DATE" });
+    }
+    const endsAt = localDayRange(endsOn, shop.timezone).end;
+    return sql.begin(async (tx) => {
+      const rows = await tx<{ barber_id: string; price_cents: number }[]>`
+        select barber_id, price_cents from public.barber_services
+        where shop_id = ${args.shopId} and service_id = ${args.serviceId}
+        for update
+      `;
+      if (rows.length === 0) throw notFound("Service price");
+      if (rows.some((r) => args.priceCents >= r.price_cents)) {
+        throw new BookingError("INVALID_INPUT", "The Offer price must be lower than every Barber's regular price.", {
+          reason: "OFFER_NOT_LOWER",
+          lowestRegularCents: Math.min(...rows.map((r) => r.price_cents)),
+        });
+      }
+      await tx`
+        update public.barber_services
+        set special_price_cents = ${args.priceCents}, special_ends_at = ${endsAt}
+        where shop_id = ${args.shopId} and service_id = ${args.serviceId}
+      `;
+      return { barbers: rows.length };
+    });
+  }
+
+  /** End an Offer now: clears the special price on every Barber's row of this haircut. Owner only. */
+  async function endOffer(args: ShopActor & { serviceId: string }): Promise<void> {
+    await requireOwner(sql, args.userId, args.shopId);
+    await requireServiceInShop(sql, args.shopId, args.serviceId);
+    await sql`
+      update public.barber_services
+      set special_price_cents = null, special_ends_at = null
+      where shop_id = ${args.shopId} and service_id = ${args.serviceId}
+    `;
+  }
+
+  /**
    * Replace a Barber's whole week. Weekdays left out are days off. A Barber sets
    * their own; the Owner can fix anyone's. Existing Bookings are not moved.
    */
@@ -684,6 +737,8 @@ export function createShopAdmin(sql: Sql) {
     setBarberPrice,
     removeBarberPrice,
     setSpecialPrice,
+    setOffer,
+    endOffer,
     setWeeklyHours,
     removeBarberDayOff,
     removeShopClosedDay,

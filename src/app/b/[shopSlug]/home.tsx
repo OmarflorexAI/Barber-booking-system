@@ -223,6 +223,7 @@ export function ClientHome({
                         service={svc}
                         t={t}
                         locale={locale}
+                        tz={shop.timezone}
                         href={`${bookHref}?service=${svc.id}`}
                       />
                     </li>
@@ -328,11 +329,13 @@ function HaircutTile({
   service: s,
   t,
   locale,
+  tz,
   href,
 }: {
   service: Service;
   t: Dictionary;
   locale: Locale;
+  tz: string;
   href: string;
 }) {
   const name = (locale === "es" ? s.nameEs : s.nameEn) || s.nameEn;
@@ -376,6 +379,15 @@ function HaircutTile({
           <span className="text-sm text-muted-foreground">
             {s.durationMin} {t.min}
           </span>
+          {s.specialEndsAt && (
+            <span className="basis-full text-sm text-muted-foreground">
+              {t.home.offerUntil(
+                new Date(new Date(s.specialEndsAt).getTime() - 1)
+                  .toLocaleDateString(locale === "es" ? "es-US" : "en-US", { timeZone: tz, month: "short", day: "numeric" })
+                  .replace(".", ""),
+              )}
+            </span>
+          )}
         </span>
       </span>
     </Link>

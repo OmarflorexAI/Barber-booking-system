@@ -30,7 +30,11 @@ async function run(label: string, fn: (userId: string) => Promise<HaircutResult>
   try {
     return await fn(uid);
   } catch (e) {
-    if (isBookingError(e)) return { ok: false, code: e.code };
+    if (isBookingError(e)) {
+      // An Offer's own rules ride on INVALID_INPUT with a reason the sheet can word precisely.
+      const reason = e.details?.reason;
+      return { ok: false, code: typeof reason === "string" ? reason : e.code };
+    }
     console.error(`${label} failed`, e);
     return { ok: false, code: "UNKNOWN" };
   }
@@ -56,6 +60,37 @@ export async function reorderHaircutsAction(shopId: string, serviceIds: string[]
   }
   return run("reorder haircuts", async (uid) => {
     await shopAdmin().reorderServices({ userId: uid, shopId, serviceIds });
+    return { ok: true };
+  });
+}
+
+const OfferInput = z.object({
+  shopId: z.uuid(),
+  serviceId: z.uuid(),
+  priceCents: z.number().int().min(0).max(1_000_000),
+  endsOn: z.iso.date(),
+});
+
+/**
+ * Set or replace an Offer: one special price on one haircut for every Barber who does it, through
+ * the end of `endsOn` in the Shop's time zone. The engine checks the Owner, the price and the dates.
+ */
+export async function setOfferAction(input: z.input<typeof OfferInput>): Promise<HaircutResult> {
+  const parsed = OfferInput.safeParse(input);
+  if (!parsed.success) return { ok: false, code: "INVALID_INPUT" };
+  return run("set offer", async (uid) => {
+    await shopAdmin().setOffer({ userId: uid, ...parsed.data });
+    return { ok: true };
+  });
+}
+
+/** End an Offer now: every Barber's price for the haircut goes back to the regular one. */
+export async function endOfferAction(shopId: string, serviceId: string): Promise<HaircutResult> {
+  if (!z.object({ shopId: z.uuid(), serviceId: z.uuid() }).safeParse({ shopId, serviceId }).success) {
+    return { ok: false, code: "INVALID_INPUT" };
+  }
+  return run("end offer", async (uid) => {
+    await shopAdmin().endOffer({ userId: uid, shopId, serviceId });
     return { ok: true };
   });
 }

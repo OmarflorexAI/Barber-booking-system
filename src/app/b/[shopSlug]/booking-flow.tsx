@@ -50,6 +50,11 @@ function to12h(time: string, locale: Locale): string {
   const [h, m] = time.split(":").map(Number);
   return new Date(Date.UTC(2000, 0, 1, h, m)).toLocaleTimeString(intl(locale), { timeZone: "UTC", hour: "numeric", minute: "2-digit" });
 }
+/** "until Jan 12": an Offer's stored end is the next local midnight, so its last day is 1 ms earlier. */
+function untilLabel(iso: string, tz: string, locale: Locale, t: Dictionary) {
+  const day = new Date(new Date(iso).getTime() - 1).toLocaleDateString(intl(locale), { timeZone: tz, month: "short", day: "numeric" });
+  return t.home.offerUntil(day.replace(".", ""));
+}
 function formatLongDay(iso: string, tz: string, locale: Locale) {
   return new Date(iso).toLocaleDateString(intl(locale), { timeZone: tz, weekday: "long", month: "long", day: "numeric" });
 }
@@ -208,8 +213,12 @@ export function BookingFlow({
   /** What this haircut costs with the chosen Barber; for "any", the lowest, marked "from" when prices differ. */
   function priceOf(s: Service, b: Barber | null = barber) {
     const p = b?.services[s.id];
-    if (p) return { cents: p.priceCents, regular: p.specialEndsAt ? p.regularPriceCents : null, from: false };
-    return { cents: s.fromPriceCents, regular: s.specialEndsAt ? s.regularPriceCents : null, from: s.pricesVary };
+    if (p) {
+      const until = p.specialEndsAt ? untilLabel(p.specialEndsAt, shop.timezone, locale, t) : null;
+      return { cents: p.priceCents, regular: p.specialEndsAt ? p.regularPriceCents : null, from: false, until };
+    }
+    const until = s.specialEndsAt ? untilLabel(s.specialEndsAt, shop.timezone, locale, t) : null;
+    return { cents: s.fromPriceCents, regular: s.specialEndsAt ? s.regularPriceCents : null, from: s.pricesVary, until };
   }
 
   // Which of the 14 days have a free time. Keeps the chosen day if it still has one, else
@@ -602,6 +611,7 @@ export function BookingFlow({
                           {formatMoney(price.regular)}
                         </s>
                       )}
+                      {price.until && <span className="text-sm text-muted">{price.until}</span>}
                     </p>
                   )}
                   <div className="mt-1">
@@ -800,6 +810,7 @@ export function BookingFlow({
                           {formatMoney(price.regular)}
                         </span>
                       )}
+                      {price.until && <span className="text-xs font-normal text-muted">{price.until}</span>}
                     </span>
                   }
                 />
@@ -976,7 +987,7 @@ function ServiceLine({ t, name, minutes }: { t: Dictionary; name: string; minute
   );
 }
 
-function PriceTag({ t, price }: { t: Dictionary; price: { cents: number; regular: number | null; from: boolean } }) {
+function PriceTag({ t, price }: { t: Dictionary; price: { cents: number; regular: number | null; from: boolean; until: string | null } }) {
   return (
     <span className="flex shrink-0 flex-col items-end">
       {price.from && <span className="block text-xs text-muted">{t.from}</span>}
@@ -987,6 +998,7 @@ function PriceTag({ t, price }: { t: Dictionary; price: { cents: number; regular
           {formatMoney(price.regular)}
         </span>
       )}
+      {price.until && <span className="block text-xs text-muted">{price.until}</span>}
     </span>
   );
 }
